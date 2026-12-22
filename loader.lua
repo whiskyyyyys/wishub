@@ -12,7 +12,7 @@
 local BASE = "https://raw.githubusercontent.com/whiskyyyyys/wishub/main/"
 local PAYLOAD_URL = BASE .. "wishub.enc"
 local LOCAL_FILE = "wishub.enc"
-local KEY = { 168,56,135,53,167,224,225,27,119,162,226,19,147,22,136,53,22,209,65,116,130,5,216,230 }
+local KEY = { 122,70,246,168,37,224,131,227,62,136,241,95,182,103,7,17,127,143,99,17,143,122,87,183 }
 local KEY_LEN = #KEY
 
 local bxor = (bit32 and bit32.bxor) or function(a, b)
