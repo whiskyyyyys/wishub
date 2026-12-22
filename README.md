@@ -17,4 +17,14 @@ Or paste the contents of `loader.lua` straight into the executor.
 
 ## Keys
 
-- F2 panel / F6 ESP / F7 speed / F8 fly / F9 mic mute
+- F2 / tap floating W: panel
+- F6 ESP / F7 speed / F8 fly / F9 mic mute
+
+## Device support
+
+- Phone and tablet: compact layout with horizontal tabs, viewport-sized panel,
+  larger touch rows, full-row toggles, and draggable W reopen button.
+- Sliders lock page scrolling while dragged; touch buttons get press feedback.
+- Panel and W button stay clamped inside the viewport.
+- NEMPEL survives respawns of either character and restores collision/anchor
+  state when released or unloaded.
