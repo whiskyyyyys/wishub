@@ -24,10 +24,11 @@ Or paste the contents of `loader.lua` straight into the executor.
 
 - Phone and tablet: compact layout with horizontal tabs, viewport-sized panel,
   larger touch rows, full-row toggles, and draggable W reopen button.
-- Minimize (-) or close collapses the panel into a round draggable W logo
-  button; tap it to reopen the full panel.
+- Minimize (-) or close collapses the panel into a round gradient-ring W
+  badge; drag it anywhere and tap it to reopen the full panel.
 - Sliders lock page scrolling while dragged; touch buttons get press feedback.
-- Panel and W button stay clamped inside the viewport.
-- NEMPEL is physics-driven (BodyVelocity + BodyGyro) so the follow motion
-  replicates to other players, survives respawns of either character, and
-  restores collision/anchor/state when released or unloaded.
+- Panel and W badge stay clamped inside the viewport.
+- NEMPEL tracks with BodyVelocity + BodyGyro (gain 55 + target-velocity
+  feedforward, snap above 12 studs) so it stays glued, replicates the motion to
+  other players, survives respawns of either character, and restores
+  collision/anchor/Humanoid state when released or unloaded.
