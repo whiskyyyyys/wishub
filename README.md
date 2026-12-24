@@ -18,7 +18,17 @@ Or paste the contents of `loader.lua` straight into the executor.
 ## Keys
 
 - F2 / tap floating W: panel
-- F6 ESP / F7 speed / F8 fly / F9 mic mute
+- F6 ESP / F7 speed / F8 fly / F9 BYPASS MIC
+
+## Bypass mic
+
+- MIC tab has one switch: `BYPASS MIC`.
+- Turning it ON unmutes the mic, runs the voice bypass, hides Roblox's own
+  mic control and shows a draggable floating mic-shaped HUD.
+- Tap the HUD (or press F9) to mute/unmute while the bypass stays armed.
+- Turning `BYPASS MIC` OFF, PANIC, or unloading restores Roblox's mic control,
+  voice handlers and the previous pause state.
+- The HUD and panel stay inside the viewport when dragged.
 
 ## Device support
 
