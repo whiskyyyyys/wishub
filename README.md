@@ -62,6 +62,13 @@ Or paste the contents of `loader.lua` straight into the executor.
   unmutes the mic by itself once voice reaches `Joined`; no second tap is
   needed. The bypass completion re-applies `PublishPause(false)` and verifies
   it so leave/join cannot leave the HUD stuck on MUTED.
+- The native Roblox topbar mic control is detached from the GUI tree while ON
+  (not merely `Visible = false`) so the topbar collapses its layout and leaves
+  no empty pill/slot; OFF/UNLOAD reattaches it in its original parent.
+- Overhead speaking UI is never touched: anything inside a `BillboardGui` /
+  `SurfaceGui` or under `ExperienceChat` / `BubbleChat` / `VoiceBubble` /
+  `VoiceIndicator` (including mic-named icons) is skipped, so the speaker
+  indicator above players' heads stays visible to show who is talking.
 - Tap the HUD (or press F9 while bypass is ON) to mute/unmute while the bypass
   stays armed. Pressing F9 while OFF turns `BYPASS MIC` on.
 - Turning `BYPASS MIC` OFF, PANIC, or unloading restores Roblox's mic control,
