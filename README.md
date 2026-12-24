@@ -25,7 +25,7 @@ Or paste the contents of `loader.lua` straight into the executor.
 ## Keys
 
 - F2 / tap floating W: panel
-- F6 ESP / F7 speed / F8 fly / F9 BYPASS MIC
+- F6 ESP / F7 speed / F8 fly / F9 BYPASS MIC on when off, mute/unmute when on
 
 ## Troll tab
 
@@ -50,12 +50,21 @@ Or paste the contents of `loader.lua` straight into the executor.
 
 ## Bypass mic
 
-- MIC tab has one switch: `BYPASS MIC`.
-- Turning it ON unmutes the mic, runs the voice bypass, hides Roblox's own
-  mic control and shows a draggable floating mic-shaped HUD.
-- Tap the HUD (or press F9) to mute/unmute while the bypass stays armed.
+- MIC tab has one switch: `BYPASS MIC`. It works with mouse and touch
+  (`Activated` + `MouseButton1Click`).
+- Turning it ON builds the floating mic HUD, runs the voice bypass, and
+  unmutes the mic by itself once voice reaches `Joined`; no second tap is
+  needed. The bypass completion re-applies `PublishPause(false)` and verifies
+  it so leave/join cannot leave the HUD stuck on MUTED.
+- Tap the HUD (or press F9 while bypass is ON) to mute/unmute while the bypass
+  stays armed. Pressing F9 while OFF turns `BYPASS MIC` on.
 - Turning `BYPASS MIC` OFF, PANIC, or unloading restores Roblox's mic control,
-  voice handlers and the previous pause state.
+  voice handlers and the initial pause state.
+- Automatic rejoin is capped at 2 retries per activation (8 s cooldown).
+  `LocalPlayerModerated` handlers are never stripped, and a moderation signal
+  only pauses automatic rejoin for 5 minutes instead of re-bypassing it.
+  Voice still rides Roblox's transport, so moderated/blocked accounts can
+  still be actioned by Roblox.
 - The HUD and panel stay inside the viewport when dragged.
 
 ## Device support
@@ -66,7 +75,13 @@ Or paste the contents of `loader.lua` straight into the executor.
   badge; drag it anywhere and tap it to reopen the full panel.
 - Sliders lock page scrolling while dragged; touch buttons get press feedback.
 - Panel and W badge stay clamped inside the viewport.
-- NEMPEL tracks with BodyVelocity + BodyGyro (gain 55 + target-velocity
-  feedforward, snap above 12 studs) so it stays glued, replicates the motion to
-  other players, survives respawns of either character, and restores
-  collision/anchor/Humanoid state when released or unloaded.
+- NEMPEL tracks with BodyVelocity + BodyGyro (gain 70 + smoothed
+  destination-motion feedforward, 28 rad/s low-pass, snap above 6 studs,
+  800 stud/s ceiling, stiffer P=12000/D=600 gyro) so it sticks tightly,
+  replicates the motion to other players, survives respawns of either
+  character, detaches after about 2.5 s if the target dies or loses its
+  character, and restores collision/anchor/Humanoid state when released or
+  unloaded. Body mode rides behind `UpperTorso`/`Torso` with PlatformStand;
+  head mode sits on `Head`.
+- Touch devices drive toggles, HUD, tab bar, player rows and NEMPEL buttons
+  through both `Activated` and `MouseButton1Click`.
