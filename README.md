@@ -25,7 +25,7 @@ Or paste the contents of `loader.lua` straight into the executor.
 ## Keys
 
 - F2 / tap floating W: panel
-- F6 ESP / F7 speed / F8 fly / F9 BYPASS MIC on when off, mute/unmute when on
+- F6 ESP / F7 speed / F8 fly / F9 mic mute/unmute
 
 ## Troll tab
 
@@ -56,34 +56,35 @@ Or paste the contents of `loader.lua` straight into the executor.
 
 ## Bypass mic
 
-- MIC tab has one switch: `BYPASS MIC`. It works with mouse and touch
-  (`Activated` + `MouseButton1Click`).
-- Turning it ON builds the floating mic HUD, runs the voice bypass, and
-  unmutes the mic by itself once voice reaches `Joined`; no second tap is
-  needed. The bypass completion re-applies `PublishPause(false)` and verifies
-  it so leave/join cannot leave the HUD stuck on MUTED.
-- The native Roblox topbar mic control is detached from the GUI tree while ON
-  (not merely `Visible = false`) so the topbar collapses its layout and leaves
-  no empty pill/slot; OFF/UNLOAD reattaches it in its original parent.
+- MIC tab uses the earlier 3-control layout that worked, all mouse + touch:
+  - `VC BYPASS ENGINE`: arms the bypass engine. `leaveVoice` -> wait (LEAVE
+    WAIT) -> strip outer `StateChanged` handlers from `STRIP FROM CONN` (default
+    7) upward plus every `LocalPlayerModerated` enforcer -> wait -> `joinVoice`,
+    then re-publishes live once `Joined` when the mic is not muted.
+  - `MICROPHONE (CUSTOM)`: its own `PublishPause` switch, independent of the
+    engine. ON unmutes and auto-shows the floating HUD; OFF mutes.
+  - `MIC HUD (FLOAT)`: draggable `MIC LIVE` / `MIC MUTED` pill, rebuilt by a
+    2 s watchdog if destroyed.
+- Also on the MIC page: `LEAVE WAIT` and `STRIP FROM CONN` sliders, `RUN BYPASS
+  NOW`, `RESTORE VOICE HANDLERS`, and `PRINT VOICE DIAGNOSTICS` buttons, plus a
+  live STATE / ENGINE / MIC / STRIP / MOD status block.
+- While the floating HUD is shown, Roblox's native topbar mic control is
+  detached from the GUI tree (not merely `Visible = false`) so the topbar
+  collapses and leaves no empty pill/slot; hiding the HUD, PANIC, or UNLOAD
+  reattaches it in its original parent.
 - Overhead speaking UI is never touched: anything inside a `BillboardGui` /
   `SurfaceGui` or under `ExperienceChat` / `BubbleChat` / `VoiceBubble` /
   `VoiceIndicator` (including mic-named icons) is skipped, so the speaker
   indicator above players' heads stays visible to show who is talking.
-- Tap the HUD (or press F9 while bypass is ON) to mute/unmute while the bypass
-  stays armed. Pressing F9 while OFF turns `BYPASS MIC` on.
-- Turning `BYPASS MIC` OFF, PANIC, or unloading restores Roblox's mic control,
-  voice handlers and the initial pause state.
-- The bypass engine is the earlier working build: ON publishes the mic live,
-  runs `leaveVoice` -> wait -> strip outer `StateChanged` handlers (`index 7+`)
-  and all `LocalPlayerModerated` enforcers -> `joinVoice`, then re-publishes
-  live once `Joined`.
-- While active, `Ended`/`Failed`, a fresh `LocalPlayerModerated` signal, or
-  the 2 s watchdog (`Ended`/`Failed`/`Idle`) re-runs the bypass with no retry
-  cap. The mic HUD click / F9 toggles mute without disarming it.
-- Turning `BYPASS MIC` OFF, PANIC, or unloading restores Roblox's mic control,
-  re-enables the stripped `StateChanged` and `LocalPlayerModerated` handlers,
-  and puts back the initial pause state.
-- The HUD and panel stay inside the viewport when dragged.
+- The HUD pill and F9 toggle the mic mute/unmute directly and never disarm the
+  bypass engine.
+- While the engine is armed, `Ended`/`Failed`, a fresh `LocalPlayerModerated`
+  signal, or the 2 s watchdog (`Ended`/`Failed`/`Idle`) re-runs the bypass with
+  no retry cap.
+- Turning `VC BYPASS ENGINE` OFF, PANIC, or unloading re-enables the stripped
+  `StateChanged` and `LocalPlayerModerated` handlers; UNLOAD also hides the HUD,
+  reattaches the native mic control and restores the initial pause state.
+- The HUD and panel clamp inside the viewport when dragged.
 
 ## Device support
 
