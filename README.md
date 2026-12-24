@@ -73,11 +73,16 @@ Or paste the contents of `loader.lua` straight into the executor.
   stays armed. Pressing F9 while OFF turns `BYPASS MIC` on.
 - Turning `BYPASS MIC` OFF, PANIC, or unloading restores Roblox's mic control,
   voice handlers and the initial pause state.
-- Automatic rejoin is capped at 2 retries per activation (8 s cooldown).
-  `LocalPlayerModerated` handlers are never stripped, and a moderation signal
-  only pauses automatic rejoin for 5 minutes instead of re-bypassing it.
-  Voice still rides Roblox's transport, so moderated/blocked accounts can
-  still be actioned by Roblox.
+- The bypass engine is the earlier working build: ON publishes the mic live,
+  runs `leaveVoice` -> wait -> strip outer `StateChanged` handlers (`index 7+`)
+  and all `LocalPlayerModerated` enforcers -> `joinVoice`, then re-publishes
+  live once `Joined`.
+- While active, `Ended`/`Failed`, a fresh `LocalPlayerModerated` signal, or
+  the 2 s watchdog (`Ended`/`Failed`/`Idle`) re-runs the bypass with no retry
+  cap. The mic HUD click / F9 toggles mute without disarming it.
+- Turning `BYPASS MIC` OFF, PANIC, or unloading restores Roblox's mic control,
+  re-enables the stripped `StateChanged` and `LocalPlayerModerated` handlers,
+  and puts back the initial pause state.
 - The HUD and panel stay inside the viewport when dragged.
 
 ## Device support
