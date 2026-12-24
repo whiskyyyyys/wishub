@@ -36,6 +36,12 @@ Or paste the contents of `loader.lua` straight into the executor.
   0.7, R6 base 0.65). The asset IDs and frame windows come from public FE
   jerk tools; live playback inside Hutan is not verified. If an asset is
   unavailable the mode stays silent and turning it OFF restores cleanly.
+- JERK hand sliders: `TANGAN X (KIRI/KANAN)`, `TANGAN Y (ATAS/BAWAH)`,
+  `TANGAN Z (MAJU/MUNDUR)` (-2..2 studs, 0.1 step) and `PUTAR TANGAN`
+  (-180..180 deg, 5 deg step) offset both shoulder Motor6D `C0` joints in
+  torso space on top of the jerk animation, live while jerking. Turning JERK
+  OFF, PANIC, or unloading restores the saved original `C0`. API:
+  `getgenv().__HutanCheat.jerkHand(x, y, z, rot)` sets/returns the offsets.
 - `SYNC EMOTE (NEARBY)` copies the nearest nearby player's active Roblox
   emote (a Core-priority animation track that is not a default locomotion
   or tool animation) within `SYNC RADIUS` and replays the same asset on the
@@ -74,6 +80,11 @@ Or paste the contents of `loader.lua` straight into the executor.
 - Minimize (-) or close collapses the panel into a round gradient-ring W
   badge; drag it anywhere and tap it to reopen the full panel.
 - Sliders lock page scrolling while dragged; touch buttons get press feedback.
+- Fly on mobile reads `PlayerModule:GetControls():GetMoveVector()` every
+  RenderStepped (the thumbstick stays live while `PlatformStand` is true,
+  unlike `Humanoid.MoveDirection`), with camera-pitch up/down, `JumpRequest`
+  to ascend, and proportional speed on partial stick tilt. WASD / Space /
+  LeftCtrl still work on desktop; fly still turns off on respawn.
 - Panel and W badge stay clamped inside the viewport.
 - NEMPEL tracks with BodyVelocity + BodyGyro (gain 70 + smoothed
   destination-motion feedforward, 28 rad/s low-pass, snap above 6 studs,
