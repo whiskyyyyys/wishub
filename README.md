@@ -2,6 +2,13 @@
 
 Encrypted panel payload for Hutan [Voice Chat] (PlaceId 17577256698).
 
+## Place lock
+
+- The payload refuses to load outside Hutan (PlaceId `17577256698`).
+- On another place it cleans up any previous Hutan instance, logs a warning,
+  shows a transient refusal toast that auto-destroys after 5 seconds, and
+  returns before creating the panel, mic HUD, API or any animation/action.
+
 ## Use in executor
 
 ```lua
@@ -19,6 +26,27 @@ Or paste the contents of `loader.lua` straight into the executor.
 
 - F2 / tap floating W: panel
 - F6 ESP / F7 speed / F8 fly / F9 BYPASS MIC
+
+## Troll tab
+
+- Every troll control starts OFF and runs only after you click it.
+- `JERK LOOP` loops the clipped jerk segment from public tool assets:
+  R15 `698251653` (0.58-0.72), R6 `72042024` (0.5-0.9) plus `168268306`
+  pinned at 1.0. `JERK SPEED` scales playback from 30% to 300% (R15 base
+  0.7, R6 base 0.65). The asset IDs and frame windows come from public FE
+  jerk tools; live playback inside Hutan is not verified. If an asset is
+  unavailable the mode stays silent and turning it OFF restores cleanly.
+- `SYNC EMOTE (NEARBY)` copies the nearest nearby player's active Roblox
+  emote (a Core-priority animation track that is not a default locomotion
+  or tool animation) within `SYNC RADIUS` and replays the same asset on the
+  local character with Action2 priority. It follows emote changes and stops
+  when the nearby player stops, leaves range, or dies. `SYNC RADIUS` is
+  5-80 studs (default 30).
+- `SPAM EMOTE` cycles default emote names (`Dance`, `Cheer`, `Laugh`,
+  `Point`, `Wave`) through `PlayEmoteAsync` on a 0.55 s interval.
+- The three modes are mutually exclusive. Turning one ON turns the other two
+  OFF. Turning it OFF, `PANIC - ALL OFF`, or unloading stops all tracks.
+  The TROLL tab sits between MOVEMENT and MIC and stays in the mobile tab bar.
 
 ## Bypass mic
 
