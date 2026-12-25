@@ -39,9 +39,12 @@ Or paste the contents of `loader.lua` straight into the executor.
 - JERK hand sliders: `TANGAN X (KIRI/KANAN)`, `TANGAN Y (ATAS/BAWAH)`,
   `TANGAN Z (MAJU/MUNDUR)` (-2..2 studs, 0.1 step) and `PUTAR TANGAN`
   (-180..180 deg, 5 deg step) offset both shoulder Motor6D `C0` joints in
-  torso space on top of the jerk animation, live while jerking. Turning JERK
-  OFF, PANIC, or unloading restores the saved original `C0`. API:
-  `getgenv().__HutanCheat.jerkHand(x, y, z, rot)` sets/returns the offsets.
+  torso space on top of the jerk animation, live while jerking, and are
+  re-applied every `RenderStepped` so a game script that resets shoulder `C0`
+  each frame cannot wipe the offset. Slider rows take a mouse or touch drag
+  anywhere on the row. Turning JERK OFF, PANIC, or unloading restores the
+  saved original `C0`. API: `getgenv().__HutanCheat.jerkHand(x, y, z, rot)`
+  sets/returns the offsets.
 - `SYNC EMOTE (NEARBY)` copies the nearest nearby player's active Roblox
   emote (a Core-priority animation track that is not a default locomotion
   or tool animation) within `SYNC RADIUS` and replays the same asset on the
@@ -93,10 +96,15 @@ Or paste the contents of `loader.lua` straight into the executor.
 - Minimize (-) or close collapses the panel into a round gradient-ring W
   badge; drag it anywhere and tap it to reopen the full panel.
 - Sliders lock page scrolling while dragged; touch buttons get press feedback.
-- Fly on mobile reads `PlayerModule:GetControls():GetMoveVector()` every
-  RenderStepped (the thumbstick stays live while `PlatformStand` is true,
-  unlike `Humanoid.MoveDirection`), with camera-pitch up/down, `JumpRequest`
-  to ascend, and proportional speed on partial stick tilt. WASD / Space /
+- Fly on mobile reads only `PlayerModule:GetControls():GetMoveVector()` every
+  RenderStepped (the thumbstick stays live while `PlatformStand` is true).
+  `Humanoid.MoveDirection` is never used as a fallback because it can stay
+  stuck on the last walking vector under PlatformStand and make fly keep
+  drifting after the stick is released; `Humanoid.Jump` is not polled either,
+  only `JumpRequest` opens a short ascend window. Releasing the stick zeroes
+  the fly velocity; fly OFF destroys the BodyVelocity/BodyGyro, drops
+  PlatformStand and zeroes the root's linear/angular velocity. Camera-pitch
+  up/down and proportional speed on partial tilt are kept. WASD / Space /
   LeftCtrl still work on desktop; fly still turns off on respawn.
 - Panel and W badge stay clamped inside the viewport.
 - NEMPEL tracks with BodyVelocity + BodyGyro (gain 70 + smoothed
