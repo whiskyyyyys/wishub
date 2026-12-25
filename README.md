@@ -57,6 +57,56 @@ Or paste the contents of `loader.lua` straight into the executor.
   OFF. Turning it OFF, `PANIC - ALL OFF`, or unloading stops all tracks.
   The TROLL tab sits between MOVEMENT and MIC and stays in the mobile tab bar.
 
+## Extra troll (ported from CyberMenu FE by Grok)
+
+Source: encrypted WeAreDevs paste (`CyberMenu FE By Grok Beta v1.0.7`, pastebin
+`Pu9hiAdQ`), deobfuscated with UnPromised to `cybermenu_fe_clean.luau` and
+ported client-side into the TROLL tab. Every control below starts OFF; the
+original JERK / SYNC EMOTE / SPAM EMOTE exclusivity is unchanged.
+
+- `INFINITE JUMP`: while fly is OFF, each `JumpRequest` calls
+  `Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)`. The connection is
+  dropped on OFF and the handler skips while fly is active.
+- `GRAVITY CHAOS`: saves the current `Workspace.Gravity` when enabled, picks a
+  random integer 50-300 every second, and restores the saved value on OFF,
+  PANIC, or unload.
+- `SOUND SPAM (CLIENT)`: plays `rbxassetid://1839246711` locally in Workspace
+  every 2 seconds and destroys the previous sound. `SOUND VOLUME` (0.1x-5x,
+  default 0.5x) updates both the config and any live sound. OFF, PANIC, and
+  unload stop and destroy all tracked sounds.
+- `SUPER RING (PART ORBIT)`: tracks unanchored non-character `BasePart`
+  descendants of Workspace (up to 600; `DescendantAdded` /
+  `DescendantRemoving` keep the set current) and on every `Heartbeat` drives
+  each part toward an orbit at `min(RING RADIUS, horizontal distance)` around
+  the local root, rotating by `RING SPEED` degrees per frame with vertical
+  wave height 60 studs and velocity magnitude `RING FORCE`. Sliders:
+  `RING RADIUS` 10-120 (default 30), `RING SPEED` 0-60 deg (default 12),
+  `RING FORCE` 200-5000 stud/s (default 1200, step 100). OFF, PANIC, and
+  unload disconnect the Heartbeat and zero `AssemblyLinearVelocity` /
+  `Velocity` on tracked parts. Anchored parts and the local character are
+  never touched.
+- `FLING TARGET (FE)`: one-shot button (also API `fling(query)`). Target is
+  the query name/username, else the player selected in PLAYERS, else the
+  nearest player with a character. Starts by stopping any prior fling,
+  detaching NEMPEL, and turning fly OFF. Attaches a `BodyVelocity` named
+  `HutanFling` (MaxForce 1e6, 260 stud/s) on the local root that re-aims at the
+  target's `HumanoidRootPart` every `Heartbeat`, ends on arrival within 5
+  studs, target/character loss, a 2.5 s deadline, PANIC, or unload, then
+  destroys the BodyVelocity, zeroes root velocity, and restores the saved
+  `Sit`, `PlatformStand`, and `Anchored` values.
+- API: `infiniteJump(bool)`, `gravityChaos(bool)`, `soundSpam(bool)`,
+  `superRing(bool)`, `fling("name or username")`, `flingInfo()`, plus the
+  extra fields in `trollInfo()` (`gravitySaved`, `gravityCurrent`,
+  `soundCount`, `ringParts`, `flingActive`, `flingTarget`, slider values).
+- Remote `loadstring` buttons from the Grok menu (AimBotV3, AimBot Mobile,
+  Bring Parts Gui) and its pastefy jerk loaders are not included; the jerk
+  behavior is already native here and no remote code is fetched.
+- Grok's original `Fling Player` used a `BodyThrust` with `Sit = true`
+  (not bounded); the Hutan port uses a bounded BodyVelocity dash and restores
+  state as above. Grok's original `Super Ring` used fixed radius 50, height
+  100, rotation 10, strength 1000 and assigned `.Velocity`; this port exposes
+  sliders and prefers `AssemblyLinearVelocity`.
+
 ## Bypass mic
 
 - MIC tab uses the earlier 3-control layout that worked, all mouse + touch:
