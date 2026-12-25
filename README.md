@@ -94,10 +94,36 @@ original JERK / SYNC EMOTE / SPAM EMOTE exclusivity is unchanged.
   studs, target/character loss, a 2.5 s deadline, PANIC, or unload, then
   destroys the BodyVelocity, zeroes root velocity, and restores the saved
   `Sit`, `PlatformStand`, and `Anchored` values.
+- `TELEPORT AURA (CLIENT)`: toggle, default OFF. Every 0.1 s it finds the
+  nearest alive player within `AURA RANGE` (10-50 m, default 10), moves the
+  local `HumanoidRootPart` to `target.HumanoidRootPart.CFrame * CFrame.new(0, 0, -2)`
+  and zeroes root velocity. It stands down while fly, NEMPEL, or FLING is
+  active and resumes afterward. OFF, PANIC, and unload stop the loop.
+- `FAKE LAG (BETA)`: one-shot button (API `fakeLag()`). Anchors the local root
+  for 5 pulses of 0.1 s, unanchoring between pulses, then restores the
+  `Anchored` value saved when it started. OFF/PANIC/unload cancels pending
+  pulses and restores that saved value.
+- `MASS FLING (FE)`: one-shot button (API `massFling()`). Up to 24 other
+  players with a living, non-sitting character and root get a `BodyVelocity`
+  `HutanMassFling` (900 stud/s) plus `BodyAngularVelocity`
+  `HutanMassFlingSpin`; movers are destroyed after 1.2 s, or on PANIC/unload.
+  Effect is client-side movement of their roots.
+- `MASS RANDOM TELEPORT`: one-shot button (API `massRandomTeleport()`). Moves
+  each other player's unanchored root to random `X`/`Z` in `-500..500` at
+  `Y = 100` (client-side) and returns the count moved.
+- `STEAL ITEMS (CLIENT)`: one-shot button (API `stealItems()`). Reparents
+  children of other players' `Backpack` folders into the local `Backpack`
+  client-side and returns the count. Local Backpack changes do not grant
+  server-side inventory and are not restored on OFF; Roblox remains
+  server-authoritative.
 - API: `infiniteJump(bool)`, `gravityChaos(bool)`, `soundSpam(bool)`,
-  `superRing(bool)`, `fling("name or username")`, `flingInfo()`, plus the
-  extra fields in `trollInfo()` (`gravitySaved`, `gravityCurrent`,
-  `soundCount`, `ringParts`, `flingActive`, `flingTarget`, slider values).
+  `superRing(bool)`, `fling("name or username")`, `flingInfo()`,
+  `teleportAura(bool)`, `fakeLag()`, `massFling()`, `massRandomTeleport()`,
+  `stealItems()`, plus the extra fields in `trollInfo()` (`gravitySaved`,
+  `gravityCurrent`, `soundCount`, `ringParts`, `flingActive`, `flingTarget`,
+  `teleportAura`, `teleportAuraRange`, `teleportAuraActive`,
+  `teleportAuraTarget`, `fakeLag`, `massFling`, `massFlingTargets`, slider
+  values).
 - Remote `loadstring` buttons from the Grok menu (AimBotV3, AimBot Mobile,
   Bring Parts Gui) and its pastefy jerk loaders are not included; the jerk
   behavior is already native here and no remote code is fetched.
@@ -119,8 +145,23 @@ original JERK / SYNC EMOTE / SPAM EMOTE exclusivity is unchanged.
   - `MIC HUD (FLOAT)`: draggable `MIC LIVE` / `MIC MUTED` pill, rebuilt by a
     2 s watchdog if destroyed.
 - Also on the MIC page: `LEAVE WAIT` and `STRIP FROM CONN` sliders, `RUN BYPASS
-  NOW`, `RESTORE VOICE HANDLERS`, and `PRINT VOICE DIAGNOSTICS` buttons, plus a
-  live STATE / ENGINE / MIC / STRIP / MOD status block.
+  NOW`, `RESTORE VOICE HANDLERS`, `PRINT VOICE DIAGNOSTICS`, and `MOBILE MIC
+  RECOVER` buttons, plus a live STATE / ENGINE / MIC / STRIP / MOD status
+  block.
+- Mobile mic recovery (`UserInputService.TouchEnabled`): while `MICROPHONE
+  (CUSTOM)` is ON, a 1 s watchdog checks the voice state and publish flag.
+  If the session drops (`Ended` / `Failed` / `Idle`, e.g. after disconnect or
+  network switch), it calls `VoiceChatService:rejoinVoice()` when available
+  and falls back to `joinVoice()` + `VoiceChatInternal:JoinByGroupId(groupId,
+  false)`, waits for `Joined`, then retries `PublishPause(false)` up to 3
+  times because a new mobile voice session resets the mic to paused. If the
+  state is still `Joined` but the reset paused the mic, it only re-publishes.
+  The mic toggle stays ON, the floating HUD shows `RECONNECT` while working,
+  and a drop with `VC BYPASS ENGINE` also armed re-runs the full bypass order.
+  Turning the mic OFF cancels recovery. `MOBILE MIC RECOVER` (or API
+  `recoverMic()`) forces the same recovery manually on phone or PC. This
+  recovers the client's own publish state; Roblox server-side moderation and
+  voice checks are untouched. Live mobile behavior in Hutan is not verified.
 - While the floating HUD is shown, Roblox's native topbar mic control is
   detached from the GUI tree (not merely `Visible = false`) so the topbar
   collapses and leaves no empty pill/slot; hiding the HUD, PANIC, or UNLOAD
@@ -156,6 +197,14 @@ original JERK / SYNC EMOTE / SPAM EMOTE exclusivity is unchanged.
   PlatformStand and zeroes the root's linear/angular velocity. Camera-pitch
   up/down and proportional speed on partial tilt are kept. WASD / Space /
   LeftCtrl still work on desktop; fly still turns off on respawn.
+- Fly animations use the public Roblox DevForum flying-script set: hover
+  `rbxassetid://17402721184`, forward `rbxassetid://17402055688`, strafe left
+  `rbxassetid://17402082521`, strafe right `rbxassetid://17402066227`. Tracks
+  load through the Humanoid `Animator` (created if missing), loop at Action4
+  priority, switch from the movement vector (hover when idle, forward on
+  forward/vertical motion, left/right on dominant strafe), and stop/destroy
+  on fly OFF, respawn, PANIC, or unload. Playback of these public asset IDs
+  inside Hutan is not verified; unavailable assets leave flight silent.
 - Panel and W badge stay clamped inside the viewport.
 - NEMPEL tracks with BodyVelocity + BodyGyro (gain 70 + smoothed
   destination-motion feedforward, 28 rad/s low-pass, snap above 6 studs,
