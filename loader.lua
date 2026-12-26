@@ -1,19 +1,51 @@
 --!nocheck
 --[[
-    WISHUB  //  loader
+    WISHUB  //  loader multi-map
     Paste this whole file into the executor, or run:
       loadstring(game:HttpGet("https://raw.githubusercontent.com/whiskyyyyys/wishub/main/loader.lua"))()
 
-    Fetches wishub.enc from the same folder, decrypts it in memory,
-    compiles and runs the panel. Cache-busting query added per run.
-    Fallback: readfile("wishub.enc") beside a local copy of this loader.
+    Loader reads game.PlaceId, picks the matching payload in payloads/, fetches
+    it from this repo (cache-busting query per try), decrypts it in memory,
+    compiles and runs it. No manual map selection.
+
+    Supported maps:
+      THE BUNKER         133943904733338  -> payloads/bunker.enc
+      HUTAN [Voice Chat] 17577256698      -> payloads/hutan.enc
+      KAMPUNG NELAYAN    99290418339234   -> payloads/kampung.enc
+      CIDRO JANJI        112171352246014  -> payloads/cidro.enc
+
+    Unknown PlaceId: warns with the supported list, downloads nothing, returns false.
+    Fallback: readfile("wishub_<key>.enc") when HTTP fails (Hutan also tries
+    legacy "wishub.enc").
 ]]
 
-local BASE = "https://raw.githubusercontent.com/whiskyyyyys/wishub/main/"
-local PAYLOAD_URL = BASE .. "wishub.enc"
-local LOCAL_FILE = "wishub.enc"
+local RAW_BASE = "https://raw.githubusercontent.com/whiskyyyyys/wishub/main/"
+local PAYLOAD_DIR = RAW_BASE .. "payloads/"
 local KEY = { 26,106,40,143,253,230,80,147,138,175,33,201,79,23,25,212,113,200,25,36,155,99,191,199 }
 local KEY_LEN = #KEY
+
+local MAPS = {
+    [133943904733338] = { key = "bunker",  file = "bunker.enc",  name = "THE BUNKER" },
+    [17577256698]     = { key = "hutan",   file = "hutan.enc",   name = "HUTAN [Voice Chat]" },
+    [99290418339234]  = { key = "kampung", file = "kampung.enc", name = "KAMPUNG NELAYAN" },
+    [112171352246014] = { key = "cidro",   file = "cidro.enc",   name = "CIDRO JANJI" },
+}
+
+local function supportedList()
+    local ids = {}
+    for id, entry in pairs(MAPS) do
+        ids[#ids + 1] = entry.name .. " [" .. tostring(id) .. "]"
+    end
+    table.sort(ids)
+    return table.concat(ids, ", ")
+end
+
+local placeId = tonumber(game.PlaceId) or game.PlaceId
+local entry = MAPS[placeId]
+if not entry then
+    warn("WISHUB loader: map belum didukung (PlaceId " .. tostring(game.PlaceId) .. "). Didukung: " .. supportedList())
+    return false, "unsupported"
+end
 
 local bxor = (bit32 and bit32.bxor) or function(a, b)
     local r, m = 0, 1
@@ -37,8 +69,11 @@ local function b64decode(s)
     s = string.gsub(s, "[^%w%+/=]", "")
     local out, i, n = {}, 1, #s
     while i <= n do
-        local c1, c2, c3, c4 = string.sub(s, i, i), string.sub(s, i + 1, i + 1), string.sub(s, i + 2, i + 2), string.sub(s, i + 3, i + 3)
-        if c1 == "" then break end
+        local c1 = string.sub(s, i, i)
+        local c2 = string.sub(s, i + 1, i + 1)
+        local c3 = string.sub(s, i + 2, i + 2)
+        local c4 = string.sub(s, i + 3, i + 3)
+        if c1 == "" or c2 == "" then break end
         local a = MAP[string.byte(c1)] or 0
         local b = MAP[string.byte(c2)] or 0
         local c = MAP[string.byte(c3)] or 0
@@ -66,14 +101,14 @@ local function decrypt(raw)
 end
 
 local function fetchRemote()
-    local sep = string.find(PAYLOAD_URL, "?") and "&" or "?"
+    local url = PAYLOAD_DIR .. entry.file
     local urls = {
-        PAYLOAD_URL .. sep .. "t=" .. tostring(os.time()),
-        PAYLOAD_URL,
+        url .. "?t=" .. tostring(os.time()),
+        url,
     }
-    for _, url in ipairs(urls) do
+    for _, u in ipairs(urls) do
         local ok, body = pcall(function()
-            return game:HttpGet(url, true)
+            return game:HttpGet(u, true)
         end)
         if ok and type(body) == "string" and #body > 1024 then
             return body, "http"
@@ -86,9 +121,15 @@ local function fetchLocal()
     if type(readfile) ~= "function" then
         return nil, nil
     end
-    local ok, body = pcall(readfile, LOCAL_FILE)
-    if ok and type(body) == "string" and #body > 1024 then
-        return body, "file"
+    local names = { "wishub_" .. entry.key .. ".enc" }
+    if entry.key == "hutan" then
+        names[#names + 1] = "wishub.enc"
+    end
+    for _, name in ipairs(names) do
+        local ok, body = pcall(readfile, name)
+        if ok and type(body) == "string" and #body > 1024 then
+            return body, "file:" .. name
+        end
     end
     return nil, nil
 end
@@ -98,18 +139,27 @@ if not body then
     body, via = fetchLocal()
 end
 if not body then
-    error("WISHUB loader: payload unreachable (http + readfile failed)")
+    warn("WISHUB loader: payload " .. entry.file .. " tidak bisa diambil (HTTP + readfile gagal)")
+    return false, "fetch"
 end
 
 local src = decrypt(b64decode(body))
-local chunk, err = loadstring(src, "WISHUB")
+if #src <= 1024 then
+    warn("WISHUB loader: payload " .. entry.file .. " kosong atau rusak (" .. tostring(#src) .. " byte)")
+    return false, "payload"
+end
+
+local chunk, err = loadstring(src, "WISHUB_" .. entry.key)
 if not chunk then
-    error("WISHUB loader: compile error: " .. tostring(err))
+    warn("WISHUB loader: compile error (" .. entry.name .. "): " .. tostring(err))
+    return false, "compile"
 end
 
 local ok, runErr = pcall(chunk)
 if not ok then
-    warn("WISHUB loader: runtime error: " .. tostring(runErr))
-else
-    print("WISHUB loader: loaded via " .. tostring(via) .. " (" .. tostring(#src) .. " bytes)")
+    warn("WISHUB loader: runtime error (" .. entry.name .. "): " .. tostring(runErr))
+    return false, "runtime"
 end
+
+print(string.format("WISHUB loader: %s dimuat via %s (%d byte sumber)", entry.name, tostring(via), #src))
+return true, entry.key
