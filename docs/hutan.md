@@ -22,12 +22,23 @@ Or paste the contents of `loader.lua` straight into the executor.
 ## Files
 
 - `loader.lua` - multi-map loader; selects `payloads/hutan.enc` when `PlaceId` is Hutan.
-- `payloads/hutan.enc` - encrypted panel (base64 of a keyed byte stream). No plaintext source in this repo.
+- `payloads/hutan.enc` - encrypted panel (`WISHUB2`: XTEA-CTR + FNV-1a integrity tag, base64 body). No plaintext source in this repo.
 - `../README.md` - supported map list and usage.
+
+## Loading screen and anti-Dex
+
+- The loader shows a cartoon loading screen for at least ~2 seconds and decrypts
+  `payloads/hutan.enc` behind it. Hutan's internal `buildSplash()` is skipped
+  when the payload is started by this loader (`getgenv().__WishubLoaderActive == true`).
+- The loader runs the anti-Dex shield (hook check on `loadstring`/`getgenv`/`game.HttpGet`,
+  GUI name sweep in CoreGui/PlayerGui, 1-second watchdog). Stop or trigger it with
+  `getgenv().__WishubShield.stop()` and `getgenv().__WishubShield.sweep()`.
+- The panel uses the cartoon theme (cream surfaces, navy outlines, rounded corners,
+  mint header) and can be dragged from the top bar; footer shows `F5 / W = PANEL / GESER`.
 
 ## Keys
 
-- F2 / tap floating W: panel
+- F5 / tap floating W: panel
 - F6 ESP / F7 speed / F8 fly / F9 mic mute/unmute
 
 ## Troll tab
