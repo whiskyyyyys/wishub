@@ -27,14 +27,15 @@ Or paste the contents of `loader.lua` straight into the executor.
 
 ## Loading screen and anti-Dex
 
-- The loader shows a cartoon loading screen for at least ~2 seconds and decrypts
-  `payloads/hutan.enc` behind it. Hutan's internal `buildSplash()` is skipped
+- The loader shows a fullscreen WISHUB loading screen (detected map name, map emblem,
+  progress, percent) for at least ~3.6 seconds and decrypts `payloads/hutan.enc` behind it. Hutan's internal `buildSplash()` is skipped
   when the payload is started by this loader (`getgenv().__WishubLoaderActive == true`).
 - The loader runs the anti-Dex shield (hook check on `loadstring`/`getgenv`/`game.HttpGet`,
   GUI name sweep in CoreGui/PlayerGui, 1-second watchdog). Stop or trigger it with
   `getgenv().__WishubShield.stop()` and `getgenv().__WishubShield.sweep()`.
-- The panel uses the cartoon theme (cream surfaces, navy outlines, rounded corners,
-  mint header) and can be dragged from the top bar; footer shows `F5 / W = PANEL / GESER`.
+- The panel uses the cartoon theme (cream surfaces, navy outlines, soft-outline
+  secondary buttons, rounded corners, mint header) and can be dragged from the top bar;
+  footer shows `F5 / W = PANEL / GESER`.
 
 ## Keys
 

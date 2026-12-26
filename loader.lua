@@ -1,6 +1,6 @@
 --!nocheck
 --[[
-    WISHUB  //  loader multi-map v2 (anti-dex + loading screen kartun)
+    WISHUB  //  loader multi-map v2 (anti-dex + loading screen fullscreen Map Detect)
     Jalankan di executor:
       loadstring(game:HttpGet("https://raw.githubusercontent.com/whiskyyyyys/wishub/main/loader.lua?t=" .. os.time()))()
 
@@ -8,7 +8,8 @@
       1. Loader baca game.PlaceId. Map tak dikenal: warning, tanpa HTTP, tanpa eksekusi.
       2. Shield anti-dex: cek hook Dex pada loadstring/getgenv/HttpGet, sweep GUI Dex
          di CoreGui/PlayerGui, lalu watchdog 1 detik selama sesi (stop: getgenv().__WishubShield.stop()).
-      3. Loading screen kartun tampil minimal 2 detik (progress + status).
+      3. Loading screen fullscreen gaya WISHUB Map Detect: langsung menyebut map yang
+         terdeteksi, emblem/icon map, progress + persen; tampil minimal 3.6 detik.
       4. Payload diambil dari payloads/<key>.enc (format WISHUB2: XTEA-CTR + tag FNV-1a,
          kunci diturunkan dari master key + salt + key map + PlaceId), didekripsi di memori,
          dicek panjang + tag, baru di-loadstring dan dijalankan.
@@ -26,7 +27,7 @@
 
 local RAW_BASE = "https://raw.githubusercontent.com/whiskyyyyys/wishub/main/"
 local PAYLOAD_DIR = RAW_BASE .. "payloads/"
-local MIN_SHOW = 2.0
+local MIN_SHOW = 3.6
 
 local MASTER = { 26,106,40,143,253,230,80,147,138,175,33,201,79,23,25,212,113,200,25,36,155,99,191,199 }
 
@@ -38,10 +39,10 @@ local MAPS = {
 }
 
 local THEME = {
-    bunker  = { accent = {255, 200, 61},  ink = {37, 42, 68} },
-    hutan   = { accent = {61, 220, 151},  ink = {28, 52, 44} },
-    kampung = { accent = {92, 190, 255},  ink = {30, 44, 74} },
-    cidro   = { accent = {255, 159, 67},  ink = {60, 34, 16} },
+    bunker  = { accent = {255, 200, 61},  index = "01", glyph = "B", tag = "FIELD CONSOLE" },
+    hutan   = { accent = {61, 220, 151},  index = "02", glyph = "H", tag = "VOICE CHAT" },
+    kampung = { accent = {92, 190, 255},  index = "03", glyph = "K", tag = "SURVIVAL & REMOTE" },
+    cidro   = { accent = {255, 159, 67},  index = "04", glyph = "C", tag = "DONASI & TROLL" },
 }
 
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
@@ -225,14 +226,13 @@ if swept > 0 then
 end
 
 -- ============================================================
--- LOADING SCREEN KARTUN
+-- LOADING SCREEN  //  WISHUB MAP DETECT (fullscreen, gaya sendiri)
 -- ============================================================
 
 local Loading = {
-    gui = nil, fill = nil, status = nil, sub = nil, dots = nil, closing = false,
+    gui = nil, fill = nil, status = nil, stepLabel = nil, pct = nil, halo = nil, closing = false,
     set = function() end,
     close = function() end,
-    waitFor = function() end,
 }
 
 local function buildLoading()
@@ -262,10 +262,17 @@ local function buildLoading()
 
     local T = THEME[entry.key] or THEME.bunker
     local accent = Color3.fromRGB(T.accent[1], T.accent[2], T.accent[3])
-    local ink = Color3.fromRGB(T.ink[1], T.ink[2], T.ink[3])
-    local cream = Color3.fromRGB(255, 247, 230)
-    local rowC = Color3.fromRGB(244, 236, 214)
-    local dimC = Color3.fromRGB(98, 104, 130)
+    local accentSoft = Color3.fromRGB(
+        math.floor(T.accent[1] + (255 - T.accent[1]) * 0.4),
+        math.floor(T.accent[2] + (255 - T.accent[2]) * 0.4),
+        math.floor(T.accent[3] + (255 - T.accent[3]) * 0.4)
+    )
+    local bgTop = Color3.fromRGB(18, 23, 42)
+    local bgBottom = Color3.fromRGB(6, 8, 15)
+    local textMain = Color3.fromRGB(244, 246, 252)
+    local textDim = Color3.fromRGB(139, 148, 179)
+    local tile = Color3.fromRGB(15, 20, 38)
+    local red = Color3.fromRGB(255, 98, 112)
 
     local old = parent:FindFirstChild("WishubLoader")
     if old then
@@ -282,245 +289,396 @@ local function buildLoading()
     sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     sg.Parent = parent
 
-    local W, H = 410, 196
-    local root = Instance.new("Frame")
-    root.Name = "CardRoot"
-    root.AnchorPoint = Vector2.new(0.5, 0.5)
-    root.Position = UDim2.new(0.5, 0, 0.42, 0)
-    root.Size = UDim2.fromOffset(W, H)
-    root.BackgroundTransparency = 1
-    root.Parent = sg
+    local function new(class, props, par)
+        local o = Instance.new(class)
+        for k, v in pairs(props or {}) do
+            o[k] = v
+        end
+        if par then
+            o.Parent = par
+        end
+        return o
+    end
 
-    local shadow = Instance.new("Frame")
-    shadow.Name = "Shadow"
-    shadow.Position = UDim2.fromOffset(6, 7)
-    shadow.Size = UDim2.fromOffset(W, H)
-    shadow.BackgroundColor3 = ink
-    shadow.BackgroundTransparency = 0.25
-    shadow.BorderSizePixel = 0
-    shadow.ZIndex = 1
-    shadow.Parent = root
-    local sc = Instance.new("UICorner")
-    sc.CornerRadius = UDim.new(0, 26)
-    sc.Parent = shadow
+    local function round(obj, radius)
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, radius)
+        c.Parent = obj
+        return c
+    end
 
-    local card = Instance.new("Frame")
-    card.Name = "Card"
-    card.Size = UDim2.fromOffset(W, H)
-    card.BackgroundColor3 = cream
-    card.BorderSizePixel = 0
-    card.ZIndex = 2
-    card.ClipsDescendants = true
-    card.Parent = root
-    local cc = Instance.new("UICorner")
-    cc.CornerRadius = UDim.new(0, 26)
-    cc.Parent = card
-    local cs = Instance.new("UIStroke")
-    cs.Color = ink
-    cs.Thickness = 3
-    cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    cs.Parent = card
+    local backdrop = new("Frame", {
+        Name = "Backdrop",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = bgTop,
+        BorderSizePixel = 0,
+        ZIndex = 1,
+    }, sg)
+    new("UIGradient", {
+        Rotation = 90,
+        Color = ColorSequence.new(bgTop, bgBottom),
+    }, backdrop)
 
-    local band = Instance.new("Frame")
-    band.Name = "Band"
-    band.Size = UDim2.new(1, 0, 0, 60)
-    band.BackgroundColor3 = accent
-    band.BorderSizePixel = 0
-    band.ZIndex = 3
-    band.Parent = card
-    local bc = Instance.new("UICorner")
-    bc.CornerRadius = UDim.new(0, 23)
-    bc.Parent = band
+    local glowA = new("Frame", {
+        Name = "GlowA",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.16, 0, 0.04, 0),
+        Size = UDim2.fromOffset(640, 640),
+        BackgroundColor3 = accent,
+        BackgroundTransparency = 0.9,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+    }, backdrop)
+    local gac = Instance.new("UICorner")
+    gac.CornerRadius = UDim.new(1, 0)
+    gac.Parent = glowA
+    local glowB = new("Frame", {
+        Name = "GlowB",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.9, 0, 1.04, 0),
+        Size = UDim2.fromOffset(540, 540),
+        BackgroundColor3 = accent,
+        BackgroundTransparency = 0.94,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+    }, backdrop)
+    local gbc = Instance.new("UICorner")
+    gbc.CornerRadius = UDim.new(1, 0)
+    gbc.Parent = glowB
+    local vignette = new("Frame", {
+        Name = "Vignette",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = 0.58,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+    }, backdrop)
+    new("UIGradient", {
+        Rotation = 90,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.55),
+            NumberSequenceKeypoint.new(0.45, 1),
+            NumberSequenceKeypoint.new(1, 0.35),
+        }),
+    }, vignette)
 
-    local bandFill = Instance.new("Frame")
-    bandFill.Size = UDim2.new(1, 0, 0, 22)
-    bandFill.Position = UDim2.new(0, 0, 1, -22)
-    bandFill.BackgroundColor3 = accent
-    bandFill.BorderSizePixel = 0
-    bandFill.ZIndex = 4
-    bandFill.Parent = band
+    -- brand kiri atas
+    local brandWrap = new("Frame", {
+        Name = "Brand",
+        Position = UDim2.fromOffset(28, 22),
+        Size = UDim2.fromOffset(340, 30),
+        BackgroundTransparency = 1,
+        ZIndex = 6,
+    }, sg)
+    local brandDot = new("Frame", {
+        Position = UDim2.fromOffset(0, 9),
+        Size = UDim2.fromOffset(10, 10),
+        BackgroundColor3 = accent,
+        BorderSizePixel = 0,
+        ZIndex = 6,
+    }, brandWrap)
+    round(brandDot, 3)
+    local brandName = new("TextLabel", {
+        Position = UDim2.fromOffset(18, 0),
+        Size = UDim2.fromOffset(96, 30),
+        BackgroundTransparency = 1,
+        Text = "WISHUB",
+        Font = Enum.Font.FredokaOne,
+        TextSize = 18,
+        TextColor3 = textMain,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+    }, brandWrap)
+    brandName.TextYAlignment = Enum.TextYAlignment.Center
+    local brandSub = new("TextLabel", {
+        Position = UDim2.fromOffset(104, 1),
+        Size = UDim2.fromOffset(220, 28),
+        BackgroundTransparency = 1,
+        Text = "AUTO-DETECT LOADER",
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        TextColor3 = textDim,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+    }, brandWrap)
+    brandSub.TextYAlignment = Enum.TextYAlignment.Center
 
-    local bandRule = Instance.new("Frame")
-    bandRule.Position = UDim2.new(0, 0, 1, -2)
-    bandRule.Size = UDim2.new(1, 0, 0, 2)
-    bandRule.BackgroundColor3 = ink
-    bandRule.BorderSizePixel = 0
-    bandRule.ZIndex = 5
-    bandRule.Parent = band
+    -- stack tengah
+    local root = new("Frame", {
+        Name = "Center",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 4),
+        Size = UDim2.fromOffset(560, 430),
+        BackgroundTransparency = 1,
+        ZIndex = 4,
+    }, sg)
 
-    local badge = Instance.new("Frame")
-    badge.Name = "Badge"
-    badge.Position = UDim2.fromOffset(16, 10)
-    badge.Size = UDim2.fromOffset(38, 38)
-    badge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    badge.BorderSizePixel = 0
-    badge.ZIndex = 6
-    badge.Parent = band
-    local bgc = Instance.new("UICorner")
-    bgc.CornerRadius = UDim.new(0, 13)
-    bgc.Parent = badge
-    local bgs = Instance.new("UIStroke")
-    bgs.Color = ink
-    bgs.Thickness = 2.5
-    bgs.Parent = badge
+    local halo = new("Frame", {
+        Name = "Halo",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0, 80),
+        Size = UDim2.fromOffset(156, 156),
+        BackgroundColor3 = accent,
+        BackgroundTransparency = 0.86,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+    }, root)
+    local hc = Instance.new("UICorner")
+    hc.CornerRadius = UDim.new(1, 0)
+    hc.Parent = halo
 
-    local badgeText = Instance.new("TextLabel")
-    badgeText.Size = UDim2.fromScale(1, 1)
-    badgeText.BackgroundTransparency = 1
-    badgeText.Text = "W"
-    badgeText.Font = Enum.Font.FredokaOne
-    badgeText.TextSize = 23
-    badgeText.TextColor3 = ink
-    badgeText.ZIndex = 7
-    badgeText.Parent = badge
+    local ring = new("Frame", {
+        Name = "MapEmblem",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0, 80),
+        Size = UDim2.fromOffset(124, 124),
+        BackgroundColor3 = tile,
+        BorderSizePixel = 0,
+        ZIndex = 5,
+    }, root)
+    round(ring, 34)
+    local ringStroke = new("UIStroke", {
+        Color = accent,
+        Thickness = 2.2,
+        Transparency = 0.1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, ring)
+    new("UIGradient", {
+        Rotation = 55,
+        Color = ColorSequence.new(Color3.fromRGB(27, 35, 64), tile),
+    }, ring)
 
-    local title = Instance.new("TextLabel")
-    title.Name = "Title"
-    title.Position = UDim2.fromOffset(64, 7)
-    title.Size = UDim2.new(1, -80, 0, 26)
-    title.BackgroundTransparency = 1
-    title.Text = "WISHUB"
-    title.Font = Enum.Font.FredokaOne
-    title.TextSize = 24
-    title.TextColor3 = ink
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    title.ZIndex = 6
-    title.Parent = band
+    local glyph = new("TextLabel", {
+        Name = "Glyph",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = T.glyph,
+        Font = Enum.Font.FredokaOne,
+        TextSize = 64,
+        TextColor3 = accent,
+        ZIndex = 6,
+    }, ring)
+    glyph.TextYAlignment = Enum.TextYAlignment.Center
 
-    local sub = Instance.new("TextLabel")
-    sub.Name = "Sub"
-    sub.Position = UDim2.fromOffset(65, 33)
-    sub.Size = UDim2.new(1, -80, 0, 16)
-    sub.BackgroundTransparency = 1
-    sub.Text = "MEMUAT " .. entry.name
-    sub.Font = Enum.Font.GothamBold
-    sub.TextSize = 11
-    sub.TextColor3 = ink
-    sub.TextXAlignment = Enum.TextXAlignment.Left
-    sub.ZIndex = 6
-    sub.Parent = band
+    local cornerDot = new("Frame", {
+        Name = "LiveDot",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(1, -6, 0, 6),
+        Size = UDim2.fromOffset(18, 18),
+        BackgroundColor3 = accent,
+        BorderSizePixel = 0,
+        ZIndex = 7,
+    }, ring)
+    round(cornerDot, 9)
+    new("UIStroke", {
+        Color = bgBottom,
+        Thickness = 3,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, cornerDot)
 
-    local status = Instance.new("TextLabel")
-    status.Name = "Status"
-    status.Position = UDim2.fromOffset(18, 70)
-    status.Size = UDim2.new(1, -36, 0, 24)
-    status.BackgroundTransparency = 1
-    status.Text = "Menyiapkan loader..."
-    status.Font = Enum.Font.FredokaOne
-    status.TextSize = 17
-    status.TextColor3 = ink
-    status.TextXAlignment = Enum.TextXAlignment.Left
-    status.ZIndex = 6
-    status.Parent = card
+    local chip = new("Frame", {
+        Name = "DetectedChip",
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 158),
+        Size = UDim2.fromOffset(184, 26),
+        BackgroundColor3 = accent,
+        BackgroundTransparency = 0.9,
+        BorderSizePixel = 0,
+        ZIndex = 5,
+    }, root)
+    round(chip, 13)
+    new("UIStroke", {
+        Color = accent,
+        Thickness = 1,
+        Transparency = 0.45,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, chip)
+    local chipText = new("TextLabel", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = "MAP TERDETEKSI  ·  " .. tostring(T.index or "MAP"),
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        TextColor3 = accent,
+        ZIndex = 6,
+    }, chip)
+    chipText.TextYAlignment = Enum.TextYAlignment.Center
 
-    local pct = Instance.new("TextLabel")
-    pct.Name = "Percent"
-    pct.Position = UDim2.new(1, -78, 0, 72)
-    pct.Size = UDim2.fromOffset(60, 20)
-    pct.BackgroundTransparency = 1
-    pct.Text = "0%"
-    pct.Font = Enum.Font.FredokaOne
-    pct.TextSize = 16
-    pct.TextColor3 = ink
-    pct.TextXAlignment = Enum.TextXAlignment.Right
-    pct.ZIndex = 6
-    pct.Parent = card
+    new("TextLabel", {
+        Name = "MapName",
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 194),
+        Size = UDim2.new(1, 0, 0, 52),
+        BackgroundTransparency = 1,
+        Text = entry.name,
+        Font = Enum.Font.FredokaOne,
+        TextSize = 40,
+        TextColor3 = textMain,
+        ZIndex = 5,
+    }, root)
 
-    local track = Instance.new("Frame")
-    track.Name = "Track"
-    track.Position = UDim2.fromOffset(18, 102)
-    track.Size = UDim2.new(1, -36, 0, 18)
-    track.BackgroundColor3 = rowC
-    track.BorderSizePixel = 0
-    track.ZIndex = 6
-    track.Parent = card
-    local tc = Instance.new("UICorner")
-    tc.CornerRadius = UDim.new(1, 0)
-    tc.Parent = track
-    local ts = Instance.new("UIStroke")
-    ts.Color = ink
-    ts.Thickness = 2
-    ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    ts.Parent = track
+    new("TextLabel", {
+        Name = "MapMeta",
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 248),
+        Size = UDim2.new(1, 0, 0, 18),
+        BackgroundTransparency = 1,
+        Text = tostring(T.tag or "MAP") .. "   ·   PlaceId " .. tostring(placeId),
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextColor3 = textDim,
+        ZIndex = 5,
+    }, root)
 
-    local fill = Instance.new("Frame")
-    fill.Name = "Fill"
-    fill.Position = UDim2.fromOffset(2, 2)
-    fill.Size = UDim2.new(0.06, -4, 1, -4)
-    fill.BackgroundColor3 = accent
-    fill.BorderSizePixel = 0
-    fill.ZIndex = 7
-    fill.Parent = track
-    local fc = Instance.new("UICorner")
-    fc.CornerRadius = UDim.new(1, 0)
-    fc.Parent = fill
+    local status = new("TextLabel", {
+        Name = "Status",
+        Position = UDim2.fromOffset(0, 298),
+        Size = UDim2.new(1, -84, 0, 22),
+        BackgroundTransparency = 1,
+        Text = "Map terdeteksi: " .. entry.name,
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        TextColor3 = textMain,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 5,
+    }, root)
+    status.TextTruncate = Enum.TextTruncate.AtEnd
 
-    local stepLabel = Instance.new("TextLabel")
-    stepLabel.Name = "Step"
-    stepLabel.Position = UDim2.fromOffset(18, 128)
-    stepLabel.Size = UDim2.new(1, -36, 0, 18)
-    stepLabel.BackgroundTransparency = 1
-    stepLabel.Text = "1/4  Ambil payload"
-    stepLabel.Font = Enum.Font.GothamBold
-    stepLabel.TextSize = 11
-    stepLabel.TextColor3 = dimC
-    stepLabel.TextXAlignment = Enum.TextXAlignment.Left
-    stepLabel.ZIndex = 6
-    stepLabel.Parent = card
+    local pct = new("TextLabel", {
+        Name = "Percent",
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, 0, 0, 296),
+        Size = UDim2.fromOffset(76, 24),
+        BackgroundTransparency = 1,
+        Text = "0%",
+        Font = Enum.Font.FredokaOne,
+        TextSize = 17,
+        TextColor3 = accent,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        ZIndex = 5,
+    }, root)
+    pct.TextYAlignment = Enum.TextYAlignment.Center
 
-    local hint = Instance.new("TextLabel")
-    hint.Name = "Hint"
-    hint.Position = UDim2.fromOffset(18, 156)
-    hint.Size = UDim2.new(1, -36, 0, 18)
-    hint.BackgroundTransparency = 1
-    hint.Text = "F5 buka/tutup panel kartun  -  panel bisa digeser"
-    hint.Font = Enum.Font.GothamBold
-    hint.TextSize = 11
-    hint.TextColor3 = dimC
-    hint.TextXAlignment = Enum.TextXAlignment.Left
-    hint.ZIndex = 6
-    hint.Parent = card
+    local track = new("Frame", {
+        Name = "Track",
+        Position = UDim2.fromOffset(0, 332),
+        Size = UDim2.new(1, 0, 0, 8),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.86,
+        BorderSizePixel = 0,
+        ZIndex = 5,
+    }, root)
+    round(track, 4)
+
+    local fill = new("Frame", {
+        Name = "Fill",
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(0.006, 0, 1, 0),
+        BackgroundColor3 = accent,
+        BorderSizePixel = 0,
+        ZIndex = 6,
+    }, track)
+    round(fill, 4)
+    new("UIGradient", {
+        Rotation = 0,
+        Color = ColorSequence.new(accentSoft, accent),
+    }, fill)
+
+    local stepLabel = new("TextLabel", {
+        Name = "Step",
+        Position = UDim2.fromOffset(0, 350),
+        Size = UDim2.new(1, 0, 0, 18),
+        BackgroundTransparency = 1,
+        Text = "0 / 4  ·  Map dikenali",
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        TextColor3 = textDim,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 5,
+    }, root)
+
+    local hint = new("TextLabel", {
+        Name = "Hint",
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 394),
+        Size = UDim2.new(1, 0, 0, 18),
+        BackgroundTransparency = 1,
+        Text = "Tunggu sebentar — panel muncul otomatis setelah loading selesai",
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextColor3 = textDim,
+        ZIndex = 5,
+    }, root)
 
     local ttOk, TweenService = pcall(function()
         return game:GetService("TweenService")
     end)
+    if not ttOk then
+        TweenService = nil
+    end
 
     Loading.gui = sg
     Loading.fill = fill
     Loading.status = status
-    Loading.sub = sub
-    Loading.dots = stepLabel
+    Loading.stepLabel = stepLabel
     Loading.pct = pct
+    Loading.halo = halo
+    Loading.cornerDot = cornerDot
     Loading.dotsBase = status.Text
+    Loading.dotsOn = true
 
-    function Loading.set(frac, text, stepText)
+    function Loading.set(frac, text, stepText, isError)
         if Loading.closing or not Loading.gui or not Loading.gui.Parent then
             return
         end
-        frac = math.clamp(tonumber(frac) or 0, 0, 1)
-        if text then
+        local goal = frac
+        if goal ~= nil then
+            goal = math.clamp(tonumber(goal) or 0, 0, 1)
+        end
+        if text ~= nil then
             Loading.dotsBase = tostring(text)
             Loading.status.Text = Loading.dotsBase
         end
-        if stepText then
-            stepLabel.Text = stepText
+        if stepText ~= nil then
+            stepLabel.Text = tostring(stepText)
+        end
+        if isError then
+            Loading.dotsOn = false
+            status.TextColor3 = red
+            pct.TextColor3 = red
+            fill.BackgroundColor3 = red
+            ringStroke.Color = red
+            cornerDot.BackgroundColor3 = red
+        elseif isError == false then
+            Loading.dotsOn = true
+            status.TextColor3 = textMain
+            pct.TextColor3 = accent
+            fill.BackgroundColor3 = accent
+            ringStroke.Color = accent
+            cornerDot.BackgroundColor3 = accent
+        end
+        if goal == nil then
+            return
         end
         if pct and pct.Parent then
-            pct.Text = tostring(math.floor(frac * 100 + 0.5)) .. "%"
+            if isError then
+                pct.Text = "X"
+            else
+                pct.Text = tostring(math.floor(goal * 100 + 0.5)) .. "%"
+            end
         end
-        if Loading.fill and Loading.fill.Parent then
-            local goal = UDim2.new(frac, -4, 1, -4)
-            if ttOk and TweenService and frac > 0.02 then
-                local ok = pcall(function()
-                    TweenService:Create(Loading.fill, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = goal,
+        if fill and fill.Parent then
+            local goalSize = UDim2.new(math.max(goal, 0.006), 0, 1, 0)
+            local tweened = false
+            if ttOk and TweenService and not isError then
+                tweened = pcall(function()
+                    TweenService:Create(fill, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+                        Size = goalSize,
                     }):Play()
                 end)
-                if not ok then
-                    Loading.fill.Size = goal
-                end
-            else
-                Loading.fill.Size = goal
+            end
+            if not tweened then
+                fill.Size = goalSize
             end
         end
     end
@@ -535,17 +693,37 @@ local function buildLoading()
         end
     end
 
-    -- titik-titik berjalan di status label
+    -- animasi latar: titik status, halo bernapas, lampu indikator berkedip
     task.spawn(function()
         local n = 0
+        local t = 0
         while not Loading.closing and Loading.gui and Loading.gui.Parent do
-            task.wait(0.32)
+            task.wait(0.35)
             if Loading.closing or not Loading.gui or not Loading.gui.Parent then
                 break
             end
+            t = t + 1
             n = (n % 3) + 1
-            if Loading.status and Loading.status.Parent then
+            if Loading.dotsOn and Loading.status and Loading.status.Parent then
                 Loading.status.Text = Loading.dotsBase .. string.rep(".", n)
+            end
+            if ttOk and TweenService then
+                if halo and halo.Parent then
+                    local big = (t % 2) == 0
+                    pcall(function()
+                        TweenService:Create(halo, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            Size = big and UDim2.fromOffset(180, 180) or UDim2.fromOffset(150, 150),
+                            BackgroundTransparency = big and 0.82 or 0.9,
+                        }):Play()
+                    end)
+                end
+                if cornerDot and cornerDot.Parent then
+                    pcall(function()
+                        TweenService:Create(cornerDot, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            BackgroundTransparency = ((t % 2) == 0) and 0 or 0.55,
+                        }):Play()
+                    end)
+                end
             end
         end
     end)
@@ -579,7 +757,15 @@ local function closeLoader()
     Loading.close()
 end
 
-Loading.set(0.08, "Mengambil payload dari GitHub", "1/4  Ambil payload")
+local function failLoading(text, stepText)
+    pcall(Loading.set, 0, text, stepText or "Dibatalkan", true)
+    sleep(0.7)
+    closeLoader()
+end
+
+-- Pembukaan: map langsung disebut supaya pemain tahu map apa yang terdeteksi.
+Loading.set(0.06, "Map terdeteksi: " .. entry.name, "0 / 4  ·  Map dikenali")
+sleep(0.75)
 
 -- ============================================================
 -- FETCH + DECODE + DECRYPT
@@ -619,14 +805,16 @@ local function fetchLocal()
     return nil, nil
 end
 
+Loading.set(0.2, "Mengambil payload " .. entry.file, "1 / 4  ?  Ambil payload")
+sleep(0.25)
+
 local body, via = fetchRemote()
 if not body then
     body, via = fetchLocal()
 end
 if not body then
-    Loading.set(0.08, "Gagal mengambil payload", "1/4  Ambil payload")
     warn("WISHUB loader: payload " .. entry.file .. " tidak bisa diambil (HTTP + readfile gagal)")
-    closeLoader()
+    failLoading("Gagal mengambil payload " .. entry.file, "1 / 4  ?  Ambil payload gagal")
     return false, "fetch"
 end
 
@@ -634,7 +822,7 @@ end
 local header, b64 = string.match(body, "^%s*([^\r\n]+)\r?\n(.*)$")
 if not header then
     warn("WISHUB loader: format payload " .. entry.file .. " tidak dikenal")
-    closeLoader()
+    failLoading("Format payload tidak dikenal", "1 / 4  ?  Format salah")
     return false, "format"
 end
 local hp = {}
@@ -644,7 +832,7 @@ end
 local hKey, saltHex, nonceHex, lenHex, tagHex = hp[1], hp[2], hp[3], hp[4], hp[5]
 if #hp ~= 6 or hKey ~= "WISHUB2" or hp[2] ~= entry.key then
     warn("WISHUB loader: header payload " .. entry.file .. " tidak cocok untuk map ini")
-    closeLoader()
+    failLoading("Payload bukan untuk map ini", "1 / 4  ?  Header tidak cocok")
     return false, "header"
 end
 hKey, saltHex, nonceHex, lenHex, tagHex = hp[2], hp[3], hp[4], hp[5], hp[6]
@@ -654,11 +842,12 @@ if not saltHex or not nonceHex or not lenHex or not tagHex
     or not string.match(lenHex, "^%d+$")
     or not string.match(tagHex, "^%x+$") or #tagHex ~= 8 then
     warn("WISHUB loader: header payload " .. entry.file .. " tidak cocok untuk map ini")
-    closeLoader()
+    failLoading("Header payload tidak valid", "1 / 4  ?  Header tidak cocok")
     return false, "header"
 end
 
-Loading.set(0.42, "Mendekripsi payload (XTEA-CTR)", "2/4  Dekripsi XTEA-CTR")
+Loading.set(0.44, "Payload diterima (" .. tostring(#body) .. " byte) ? dekripsi XTEA-CTR", "2 / 4  ?  Dekripsi XTEA-CTR")
+sleep(0.3)
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local B64MAP = {}
@@ -773,21 +962,25 @@ local cipher = b64decode(b64)
 local expectedLen = tonumber(lenHex) or -1
 if #cipher ~= expectedLen or expectedLen <= 1024 then
     warn("WISHUB loader: payload " .. entry.file .. " rusak (panjang " .. tostring(#cipher) .. " != " .. tostring(expectedLen) .. ")")
-    closeLoader()
+    failLoading("Panjang payload tidak cocok", "2 / 4  ?  Data rusak")
     return false, "payload"
 end
 
 local key = deriveKey(entry.key, placeId, saltHex)
 local src = xteaCtr(cipher, key, hexToU32(string.sub(nonceHex, 1, 8)), hexToU32(string.sub(nonceHex, 9, 16)))
 
-Loading.set(0.68, "Memverifikasi integritas data", "3/4  Verifikasi tag")
+Loading.set(0.68, "Dekripsi selesai ? cek tag integritas", "3 / 4  ?  Verifikasi tag")
+sleep(0.35)
 
 local tag = plainTag(entry.key, placeId, saltHex, src)
 if string.format("%08x", tag) ~= string.lower(tagHex) or #src ~= expectedLen then
     warn("WISHUB loader: tag payload " .. entry.file .. " tidak cocok - data diubah atau kunci salah")
-    closeLoader()
+    failLoading("Tag tidak cocok ? payload ditolak", "3 / 4  ?  Verifikasi gagal")
     return false, "integrity"
 end
+
+Loading.set(0.86, "Tag cocok (" .. string.lower(tagHex) .. ") ? menyiapkan panel", "4 / 4  ?  Menyiapkan panel")
+sleep(0.3)
 
 -- ============================================================
 -- COMPILE + RUN
@@ -795,25 +988,25 @@ end
 
 if type(loadstring) ~= "function" then
     warn("WISHUB loader: loadstring tidak tersedia di executor ini")
-    closeLoader()
+    failLoading("loadstring tidak tersedia di executor ini", "4 / 4  ?  Gagal")
     return false, "noloadstring"
 end
 
-Loading.set(0.86, "Menyiapkan panel " .. entry.name, "4/4  Siap dijalankan")
-
--- Tampilkan loading minimal MIN_SHOW detik supaya tidak sekelip.
-while waited < MIN_SHOW - 0.18 do
-    sleep(0.05)
+-- Tampilkan loading minimal MIN_SHOW detik; progress merayap 86% -> 99%.
+local crawlStart = waited
+while waited < MIN_SHOW do
+    local span = math.max(0.1, MIN_SHOW - crawlStart)
+    local a = math.clamp((waited - crawlStart) / span, 0, 1)
+    Loading.set(0.86 + 0.13 * a, nil, nil)
+    sleep(0.04)
 end
-Loading.set(1.0, "Siap! Membuka panel", "4/4  Siap dijalankan")
-sleep(0.12)
+Loading.set(1.0, "Siap ? membuka panel " .. entry.name, "4 / 4  ?  Selesai")
+sleep(0.38)
 
 local swept2 = Shield.sweep()
 if swept2 > 0 then
     warn("WISHUB anti-dex: " .. tostring(swept2) .. " GUI Dex dihapus sebelum panel jalan")
 end
-
-closeLoader()
 
 local srcLen = #src
 local chunk, err = loadstring(src, "WISHUB:" .. entry.key)
@@ -821,8 +1014,11 @@ src = nil
 cipher = nil
 if not chunk then
     warn("WISHUB loader: compile error (" .. entry.name .. "): " .. tostring(err))
+    failLoading("Compile error ? panel gagal dimuat", "4 / 4  ?  Compile gagal")
     return false, "compile"
 end
+
+closeLoader()
 
 ENV.__WishubLoaderActive = true
 ENV.__WishubLoaderToken = TOKEN

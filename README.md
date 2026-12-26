@@ -1,6 +1,6 @@
 # WISHUB
 
-Loader multi-map untuk panel Roblox. Loader membaca `game.PlaceId`, memilih payload yang cocok secara otomatis, menampilkan loading screen kartun, lalu mengambil, mendekripsi, memverifikasi, dan menjalankan panel map itu saja. Tidak ada menu pilih map.
+Loader multi-map untuk panel Roblox. Loader membaca `game.PlaceId`, memilih payload yang cocok secara otomatis, menampilkan loading screen fullscreen bergaya WISHUB, lalu mengambil, mendekripsi, memverifikasi, dan menjalankan panel map itu saja. Tidak ada menu pilih map.
 
 ## Pemakaian
 
@@ -19,7 +19,7 @@ Atau tempel isi `loader.lua` ke executor. Jalankan perintah yang sama di map yan
 | KAMPUNG NELAYAN | `99290418339234` | `payloads/kampung.enc` | `F5` toggle; tab GERAK, SURVIVAL, FARM, REMOTE, INFO | `getgenv().__KampungNelayanCleanup()` |
 | CIDRO JANJI | `112171352246014` | `payloads/cidro.enc` | `F5` toggle; tab DONASI, CARRY, VISUAL, TOOLS, REMOTE, INFO | `getgenv().__CidroTrollCleanup()` |
 
-Semua panel: tombol buka/tutup `F5`, header bisa digeser (ada penanda `GESER`), dan tampilan kartun - permukaan krem, garis tepi navy tebal, sudut bulat, judul `FredokaOne`, warna header per map (Bunker kuning, Hutan mint, Kampung biru langit, Cidro oranye).
+Semua panel: tombol buka/tutup `F5`, header bisa digeser (ada penanda `GESER`), dan tampilan kartun yang rapi - permukaan krem, kartu putih dengan garis tepi navy, tombol sekunder bergaris tipis lembut, tombol aksi utama bergaris navy tebal, sudut bulat, judul `FredokaOne`, warna header per map (Bunker kuning, Hutan mint, Kampung biru langit, Cidro oranye). Kolom kiri dan kanan tiap halaman sejajar dengan margin 14 px.
 
 Ringkasan tiap panel:
 
@@ -33,17 +33,18 @@ Status verifikasi tiap fitur mengikuti header/payload masing-masing panel; paylo
 ## Cara kerja
 
 1. Loader membaca `game.PlaceId`.
-2. Jika map ada di tabel `MAPS`, loader menjalankan shield anti-Dex (lihat di bawah), lalu menampilkan loading screen kartun dengan nama map dan progress 4 tahap: ambil payload, dekripsi XTEA-CTR, verifikasi tag, siap dijalankan.
+2. Jika map ada di tabel `MAPS`, loader menjalankan shield anti-Dex (lihat di bawah), lalu menampilkan loading screen fullscreen: langsung menyebut nama map yang terdeteksi, emblem/icon map, PlaceId, progress bar, persen, dan 4 tahap (ambil payload, dekripsi XTEA-CTR, verifikasi tag, siap dijalankan).
 3. Payload diunduh dari `payloads/<key>.enc` (cache-buster `?t=<os.time()>`, fallback URL tanpa query), didekripsi di memori, dicek panjang + tag integritas, baru di-`loadstring` dan dijalankan dengan `pcall`.
 4. Jika map belum didukung: loader menulis warning berisi `PlaceId` dan daftar map yang didukung, tanpa mengunduh payload dan tanpa menjalankan apa pun.
 5. Jika HTTP gagal dan `readfile` tersedia, loader mencoba fallback `wishub_<key>.enc` (khusus Hutan juga mencoba `wishub.enc` lama).
-6. Loading screen tampil minimal sekitar 2 detik dan selalu dihancurkan di semua jalur keluar (sukses maupun gagal).
+6. Loading screen tampil minimal `3.6` detik (plus waktu fetch; total sekitar 4 detik) dan selalu dihancurkan di semua jalur keluar (sukses maupun gagal).
 
 ## Loading screen
 
-- Dibuat setelah `PlaceId` cocok, sebelum fetch; durasi minimal `2.0` detik supaya tidak sekelip.
-- Kartu kartun: badge `W`, judul `WISHUB`, subjudul `MEMUAT <NAMA MAP>`, status bergerak dengan titik-titik, progress bar ber-tween, persen, dan langkah `1/4` sampai `4/4`.
-- Warna aksen mengikuti map. Contoh teks bawah: `F5 buka/tutup panel kartun - panel bisa digeser`.
+- Dibuat setelah `PlaceId` cocok, sebelum fetch; durasi minimal `3.6` detik supaya terasa disengaja, lalu panel muncul otomatis.
+- Fullscreen, gaya WISHUB sendiri (bukan kartun): latar gelap bergradasi dengan glow warna map, brand `WISHUB / AUTO-DETECT LOADER` di kiri atas, emblem map di tengah (huruf besar map `B`/`H`/`K`/`C` dalam tile berbingkai warna map), chip `MAP TERDETEKSI - 01/02/03/04`, nama map besar, metadata tag + PlaceId, status bergerak dengan titik-titik, progress bar ber-tween, persen, dan langkah `0 / 4` sampai `4 / 4`.
+- Warna aksen mengikuti map: Bunker kuning, Hutan mint, Kampung biru langit, Cidro oranye.
+- Kalau fetch/verifikasi/compile gagal, status berubah merah, persen menjadi `X`, ditahan `0.7` detik, lalu ditutup.
 - Kalau `gethui`/`PlayerGui` tidak tersedia (misalnya mock offline), loading dilewati dan panel tetap jalan.
 
 ## Shield anti-Dex
