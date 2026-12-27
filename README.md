@@ -1,6 +1,6 @@
 # WISHUB
 
-Loader multi-map untuk panel Roblox. Loader membaca `game.PlaceId`, memilih payload yang cocok secara otomatis, menampilkan loading screen fullscreen bergaya WISHUB, lalu mengambil, mendekripsi, memverifikasi, dan menjalankan panel map itu saja. Loader tidak punya menu pilih map; `hub.lua` menambahkan UI hub 5 tab di atas loader yang sama dan tetap mengunci cheat ke map yang sedang aktif.
+Loader multi-map untuk panel Roblox. Loader membaca `game.PlaceId`, memilih payload yang cocok secara otomatis, menampilkan loading screen fullscreen bergaya WISHUB, lalu mengambil, mendekripsi, memverifikasi, dan menjalankan panel map itu saja. Loader tidak punya menu pilih map; `hub.lua` menambahkan UI hub 5 tab di atas loader yang sama, tetap mengunci cheat ke map yang sedang aktif, dan menyertakan panel mengambang `VC BYPASSER` (Bypass V1 / Bypass V2).
 
 ## Pemakaian
 
@@ -42,15 +42,27 @@ Status verifikasi tiap fitur mengikuti header/payload masing-masing panel; paylo
 
 UI hub asli WISHUB bergaya sidebar gelap: brand di kiri, topbar dengan chip map aktif, pill kecil saat diminimize, dan baris toast. Tidak ada kode, teks, atau aset dari hub pihak lain.
 
-- **Home** - sapaan pemain, jam/tanggal, 4 kartu status (map terdeteksi, panel aktif, shield anti-Dex, aksen hub), kartu map aktif dengan tombol `Muat cheat` / `Unload panel` / `Salin PlaceId`, aksi cepat, dan info hub.
+- **Home** - sapaan pemain, jam/tanggal, 4 kartu status (map terdeteksi, panel aktif, shield anti-Dex, aksen hub), kartu map aktif dengan tombol `Muat cheat` / `Unload panel` / `Salin PlaceId`, aksi cepat (`Muat cheat map ini`, `Unload panel aktif`, `VC Bypasser`, `Buka Commands`, `Refresh status`), dan info hub.
 - **Cheats** - 4 kartu map (Bunker, Hutan, Kampung Nelayan, Cidro Janji). Hanya kartu map yang sedang aktif yang bisa memuat; tiga lainnya berchip `TERKUNCI` dan tombol salin `PlaceId`-nya. Detail map terpilih tampil di bawah. `Muat cheat` mengambil `loader.lua` dari repo ini (`?t=<os.time()>`) lalu menjalankannya, jadi auto-detect `PlaceId`, shield, dan loading screen tetap dari loader. `Unload panel` memanggil cleanup map (`__BunkerVisualCleanup`, `__HutanCheatCleanup` / `__HutanCheat.unload`, `__KampungNelayanCleanup`, `__CidroTrollCleanup`).
-- **Commands** - kotak perintah + chip saran + log 80 baris. Perintah: `help`, `load`/`muat`, `unload`/`lepas`, `home`/`beranda`, `cheats`, `commands`, `music`, `settings`/`setelan`, `theme`/`tema <biru|ungu|hijau|emas|merah>`, `status`, `refresh`/`scan`, `clear`/`bersih`, `hide`/`tutup`, `open`/`buka`, `copy`/`salin <teks>`, `exit`/`keluar`.
+- **Commands** - kotak perintah + chip saran + log 80 baris. Perintah: `help`, `load`/`muat`, `unload`/`lepas`, `home`/`beranda`, `cheats`, `commands`, `music`, `settings`/`setelan`, `theme`/`tema <biru|ungu|hijau|emas|merah>`, `status`, `refresh`/`scan`, `clear`/`bersih`, `hide`/`tutup`, `open`/`buka`, `vc [1|2|on|off]`, `copy`/`salin <teks>`, `exit`/`keluar`.
 - **Music** - input ID audio (angka atau `rbxassetid://...`), `Putar`/`Stop`, volume `-`/`+` 10% per klik (0-100%) lewat instance `Sound` di `SoundService`. Tidak ada file musik yang diunduh atau di-host hub.
 - **Settings** - 5 tema aksen (Biru default, Ungu, Hijau, Emas, Merah), toggle animasi, siklus hotkey `K` -> `F2` -> `F4` -> `RightControl` (default `K`), simpan/reset konfigurasi, status `writefile`.
 
+### VC Bypasser (`hub.lua` v1.1.0)
+
+Panel mengambang `VC BYPASSER` di atas hub, terpisah dari window utama: tetap terlihat saat hub diminimize, judulnya bisa digeser, dan punya tombol tutup. Default tertutup; buka lewat tombol `VC Bypasser` di Home, perintah `vc`, chip `vc`, atau API `toggleVC`.
+
+- **Item panel** - title bar `VC BYPASSER` + tombol tutup; segmented `Bypass V1` / `Bypass V2` dengan thumb geser dan catatan `Not supported on Xeno or Solara` (V1) atau `Second VCB` (V2); tombol `Execute Bypass` dengan status `BYPASSING...` lalu `BYPASSED`; tombol mic bulat 36x36 di kanan tombol eksekusi dengan ikon live/muted (merah saat muted). Ukuran panel 260x170 (280x170 di perangkat touch).
+- **Bypass V1** - menunggu ikon mic bawaan (`CoreGui` `toggle_mic_mute`) tidak lagi memakai `Muted.png`, memanggil `VoiceChatService:leaveVoice()`, menunggu 3 dtk, menonaktifkan koneksi `VoiceChatInternal.StateChanged` mulai index 7 lewat `getconnections`, menunggu 3 dtk, memanggil `joinVoice()`, lalu `PublishPause(false)`. Setelah aktif, muncul HUD mic kaca 40x40 di posisi mic bawaan; klik HUD atau tombol mic panel untuk mute/unmute lewat `PublishPause`.
+- **Bypass V2** - bila toggle mic bawaan belum ada, `joinVoice()` dulu lalu menunggu 1.5 dtk; setelah ikon mic terbaca live, menunggu 1 dtk, `leaveVoice()`, menunggu 2 dtk, menonaktifkan `StateChanged` index 7+, menunggu 2 dtk, `joinVoice()`, menunggu 1 dtk, lalu `PublishPause(true)`, menyembunyikan visual mic bawaan, dan memasang `WishubVCBController` (hit area `MicHitArea` 35x35 di posisi mic bawaan) yang ikonnya mengikuti state muted/live dan menyinkronkan `RedVoiceDot`.
+- **Guard & pesan** - klik mic sebelum bypass: `Execute bypass first`; eksekusi ulang saat proses/aktif: `Already running` / `Already bypassed`; ganti versi saat bypass aktif: `A bypass is already on. Rejoin to switch versions`; layanan VoiceChat tidak ada: `VC Bypasser: VoiceChat tidak tersedia di game ini.`; gagal di tengah alur: `Bypass failed: ...` dan panel kembali ke `Execute Bypass`.
+- **Cleanup** - `exit`, unload, atau menjalankan ulang `hub.lua` mengembalikan koneksi `StateChanged` yang dinonaktifkan, properti transparansi mic bawaan, visibilitas `RedVoiceDot`, serta menghapus `WishubVCBMicHud`/`WishubVCBController`. State machine berjalan lewat tick 0.25 dtk dan berhenti saat hub dihancurkan.
+- **Perintah** - `vc` (toggle panel), `vc 1` / `vc 2` (pilih versi dan buka panel), `vc on` / `vc off`, `vc toggle`; alias `vcb`, `vcbypasser`, `vcb1`, `vcb2`. Argumen lain mengembalikan `false` dan mencatat cara pakai.
+- **Status verifikasi** - lolos `luau-compile` dan mock offline (alur V1/V2, guard, kegagalan, cleanup); belum diverifikasi live di Roblox.
+
 Konfigurasi disimpan ke `wishub_hub.cfg` (`theme`, `anim`, `hotkey`, `volume`) bila executor punya `readfile`/`writefile`; nilai yang tidak dikenal diabaikan dan kembali ke default. Hotkey buka/tutup tidak aktif saat mengetik di TextBox. Menjalankan ulang `hub.lua` menghancurkan hub lama lebih dulu. Map yang tidak didukung menampilkan status `Tidak didukung`, mengunci keempat kartu, dan tidak memuat apa pun.
 
-Semua fitur cheat tetap default OFF; hub hanya menyalakan panel saat tombol `Muat cheat` atau perintah `load` ditekan. API: `getgenv().__WishubHub` (`toggle`, `open`, `minimize`, `destroy`, `loadCheat`, `unloadCheat`, `setTheme`, `runCommand`, `refresh`, `version`) dan `getgenv().__WishubHubCleanup()`.
+Semua fitur cheat tetap default OFF; hub hanya menyalakan panel saat tombol `Muat cheat` atau perintah `load` ditekan. Panel VC Bypasser juga default tertutup dan tidak menjalankan bypass sampai `Execute Bypass` diklik. API: `getgenv().__WishubHub` (`toggle`, `open`, `minimize`, `destroy`, `loadCheat`, `unloadCheat`, `setTheme`, `runCommand`, `refresh`, `toggleVC`, `executeVC`, `setVCMuted`, `selectVCVersion`, `version`) dan `getgenv().__WishubHubCleanup()`.
 
 ## Cara kerja
 
@@ -99,7 +111,7 @@ XTEA-CTR + tag + shield adalah obfuscation berlapis untuk menyulitkan dump langs
 ## File
 
 - `loader.lua` - deteksi `PlaceId`, shield anti-Dex, loading screen, fetch, dekripsi, verifikasi, compile, run, watchdog.
-- `hub.lua` - WISHUB Hub UI 5 tab (Home, Cheats, Commands, Music, Settings) yang memanggil `loader.lua` dari repo ini; konfigurasi di `wishub_hub.cfg`.
+- `hub.lua` - WISHUB Hub v1.1.0: UI 5 tab (Home, Cheats, Commands, Music, Settings) yang memanggil `loader.lua` dari repo ini plus panel mengambang `VC BYPASSER` (Bypass V1/V2); konfigurasi di `wishub_hub.cfg`.
 - `payloads/hutan.enc`, `payloads/bunker.enc`, `payloads/kampung.enc`, `payloads/cidro.enc` - payload format `WISHUB2` (XTEA-CTR + tag FNV-1a, body base64).
 - `docs/hutan.md` - detail panel Hutan.
 

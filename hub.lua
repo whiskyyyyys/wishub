@@ -1,7 +1,8 @@
 --!nocheck
 --[[
-    WISHUB HUB v1.0.0
-    Sidebar hub gelap untuk WISHUB: Home, Cheats, Commands, Music, Settings.
+    WISHUB HUB v1.1.0
+    Sidebar hub gelap untuk WISHUB: Home, Cheats, Commands, Music, Settings,
+    plus panel mengambang VC BYPASSER (Bypass V1 / Bypass V2).
 
     Pakai di executor:
       loadstring(game:HttpGet("https://raw.githubusercontent.com/whiskyyyyys/wishub/main/hub.lua?t=" .. os.time()))()
@@ -19,7 +20,7 @@
 ]]
 
 local RAW_BASE = "https://raw.githubusercontent.com/whiskyyyyys/wishub/main/"
-local HUB_VERSION = "1.0.0"
+local HUB_VERSION = "1.1.0"
 local CONFIG_FILE = "wishub_hub.cfg"
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 local TOKEN = tostring(tick and tick() or os.time()) .. "_" .. tostring(math.random(100000, 999999))
@@ -430,6 +431,13 @@ local unloadCheat
 local toggleHub
 local buildPill
 local restyleNav
+local buildVCPanel
+local toggleVCPanel
+local vcTick
+local vcDestroy
+local vcExecute
+local vcSetMuted
+local vcSelectVersion
 local uisConns = {}
 local function trackConn(conn)
 	uisConns[#uisConns + 1] = conn
@@ -695,6 +703,7 @@ local function buildShell(parentGui)
 		Size = UDim2.fromOffset(34, 34),
 		BackgroundColor3 = accent,
 		BorderSizePixel = 0,
+		Active = true,
 		ZIndex = 3,
 	}, sidebar)
 	corner(brandTile, 11)
@@ -988,6 +997,7 @@ local function buildShell(parentGui)
 		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.fromOffset(470, 44),
 		BackgroundTransparency = 1,
+		Active = true,
 		ZIndex = 2,
 	}, topbar)
 	makeDraggable(window, dragZone)
@@ -1312,14 +1322,14 @@ local function buildHome()
 	label(quick, {
 		Position = UDim2.fromOffset(16, 36),
 		Size = UDim2.fromOffset(248, 14),
-		Text = "Semua lewat loader resmi WISHUB",
+		Text = "Aksi cepat hub dan VC Bypasser",
 		TextSize = 9.5,
 		TextColor3 = C.dim,
 		ZIndex = 3,
 	})
 	local q1 = button(quick, {
-		Position = UDim2.fromOffset(16, 58),
-		Size = UDim2.fromOffset(248, 38),
+		Position = UDim2.fromOffset(16, 54),
+		Size = UDim2.fromOffset(248, 32),
 		Text = "Muat cheat map ini",
 		ZIndex = 3,
 	})
@@ -1333,8 +1343,8 @@ local function buildHome()
 		end
 	end)
 	local q2 = button(quick, {
-		Position = UDim2.fromOffset(16, 104),
-		Size = UDim2.fromOffset(248, 38),
+		Position = UDim2.fromOffset(16, 90),
+		Size = UDim2.fromOffset(248, 32),
 		Text = "Unload panel aktif",
 		ZIndex = 3,
 	})
@@ -1347,21 +1357,34 @@ local function buildHome()
 			notify("Tidak ada map WISHUB di game ini.", "warn")
 		end
 	end)
-	local q3 = button(
-		quick,
-		{ Position = UDim2.fromOffset(16, 150), Size = UDim2.fromOffset(248, 38), Text = "Buka Commands", ZIndex = 3 }
-	)
+	local q3 = button(quick, {
+		Name = "QuickVC",
+		Position = UDim2.fromOffset(16, 126),
+		Size = UDim2.fromOffset(248, 32),
+		Text = "VC Bypasser",
+		ZIndex = 3,
+	})
 	styleGhost(q3)
 	q3.MouseButton1Click:Connect(function()
-		switchPage("commands")
+		if toggleVCPanel then
+			toggleVCPanel()
+		end
 	end)
 	local q4 = button(
 		quick,
-		{ Position = UDim2.fromOffset(16, 196), Size = UDim2.fromOffset(248, 30), Text = "Refresh status", ZIndex = 3 }
+		{ Position = UDim2.fromOffset(16, 162), Size = UDim2.fromOffset(248, 32), Text = "Buka Commands", ZIndex = 3 }
 	)
-	local q4s = styleChip(q4)
-	q4s.Font = Enum.Font.GothamBold
+	styleGhost(q4)
 	q4.MouseButton1Click:Connect(function()
+		switchPage("commands")
+	end)
+	local q5 = button(
+		quick,
+		{ Position = UDim2.fromOffset(16, 198), Size = UDim2.fromOffset(248, 30), Text = "Refresh status", ZIndex = 3 }
+	)
+	local q5s = styleChip(q5)
+	q5s.Font = Enum.Font.GothamBold
+	q5.MouseButton1Click:Connect(function()
 		refresh()
 		notify("Status diperbarui.", "info")
 	end)
@@ -1892,7 +1915,7 @@ local function buildCommands()
 		end
 	end)
 
-	local chips = { "help", "load", "unload", "status", "theme ungu", "theme emas", "refresh", "clear", "hide" }
+	local chips = { "help", "load", "unload", "status", "vc", "theme ungu", "theme emas", "refresh", "clear", "hide" }
 	local cx = 0
 	for _, name in ipairs(chips) do
 		local w = math.ceil(26 + #name * 6.2)
@@ -2610,15 +2633,12 @@ local function buildSettings()
 		end
 		syncSettings()
 	end)
-	local resetBtn = button(
-		conf,
-		{
-			Position = UDim2.fromOffset(198, 86),
-			Size = UDim2.fromOffset(170, 30),
-			Text = "Reset ke default",
-			ZIndex = 3,
-		}
-	)
+	local resetBtn = button(conf, {
+		Position = UDim2.fromOffset(198, 86),
+		Size = UDim2.fromOffset(170, 30),
+		Text = "Reset ke default",
+		ZIndex = 3,
+	})
 	styleGhost(resetBtn)
 	resetBtn.MouseButton1Click:Connect(function()
 		cfg.anim = DEFAULT_CFG.anim
@@ -2656,6 +2676,1078 @@ local function buildSettings()
 		TextColor3 = C.mute,
 		ZIndex = 3,
 	})
+end
+
+-- ============================================================
+-- VC BYPASSER (panel mengambang, item mengikuti VC Bypasser)
+-- ============================================================
+-- Item panel: title bar "VC BYPASSER" + tutup, segmented Bypass V1 /
+-- Bypass V2 (catatan: "Not supported on Xeno or Solara" / "Second VCB"),
+-- tombol Execute Bypass (BYPASSING... / BYPASSED) + tombol mic bulat.
+-- V1: leaveVoice -> tunggu -> matikan koneksi StateChanged index 7+ ->
+--     tunggu -> joinVoice -> PublishPause(muted) -> mic HUD 40x40.
+-- V2: alur sama dengan jeda 2/2/1 dtk, lalu kontrol mic kustom 35x35 di
+--     atas tombol mic bawaan + RedVoiceDot mengikuti state mute.
+-- Semua langkah jalan lewat state machine yang di-tick tiap 0.25 dtk.
+
+local VC_MUTED_ICON = "rbxasset://textures/ui/VoiceChat/MicLight/Muted.png"
+local VC_TALK_ICON = "rbxasset://textures/ui/VoiceChat/MicLight/Talking0.png"
+local VC_STRIP_FROM = 7
+local VC_PANEL_W = 260
+local VC_PANEL_H = 170
+
+local vc = {
+	panel = nil,
+	root = nil,
+	version = 1,
+	phase = "idle",
+	mode = nil,
+	executed = false,
+	muted = false,
+	deadline = 0,
+	joinedOnce = false,
+	liveIcon = VC_TALK_ICON,
+	btnKind = "idle",
+	stripped = {},
+	stateConn = nil,
+	nativeHidden = {},
+	redDot = nil,
+	redDotVisible = nil,
+	hud = nil,
+	hudIcon = nil,
+	controller = nil,
+	ctrlIcon = nil,
+}
+
+local function vcNow()
+	if type(tick) == "function" then
+		local ok, v = pcall(tick)
+		if ok and type(v) == "number" then
+			return v
+		end
+	end
+	return os.clock()
+end
+
+local function vcService(name)
+	local s = service(name)
+	if s and type(cloneref) == "function" then
+		local ok, ref = pcall(cloneref, s)
+		if ok and ref then
+			return ref
+		end
+	end
+	return s
+end
+
+local function vcVCS()
+	return vcService("VoiceChatService")
+end
+
+local function vcVCI()
+	return vcService("VoiceChatInternal")
+end
+
+local function vcIsGui(obj)
+	local ok, isGui = pcall(function()
+		return obj:IsA("GuiObject")
+	end)
+	return ok and isGui
+end
+
+local function vcFindNative()
+	local core = vcService("CoreGui")
+	if not core then
+		return nil, nil
+	end
+	local ok, list = pcall(function()
+		return core:GetDescendants()
+	end)
+	if not ok or type(list) ~= "table" then
+		return nil, nil
+	end
+	local toggle, dot = nil, nil
+	for _, d in ipairs(list) do
+		local okName, name = pcall(function()
+			return d.Name
+		end)
+		if okName and name == "toggle_mic_mute" and vcIsGui(d) then
+			toggle = d
+		elseif okName and name == "RedVoiceDot" and vcIsGui(d) then
+			dot = d
+		end
+	end
+	return toggle, dot
+end
+
+local function vcNativeImage(toggle)
+	if not toggle then
+		return nil
+	end
+	local ok, list = pcall(function()
+		return toggle:GetDescendants()
+	end)
+	if not ok or type(list) ~= "table" then
+		return nil
+	end
+	local fallback = nil
+	for _, d in ipairs(list) do
+		local okImg, isImg = pcall(function()
+			return d:IsA("ImageLabel") or d:IsA("ImageButton")
+		end)
+		if okImg and isImg then
+			local img = d.Image
+			if type(img) == "string" and img ~= "" then
+				if d.Name == "1" then
+					return img
+				end
+				if not fallback then
+					fallback = img
+				end
+			end
+		end
+	end
+	return fallback
+end
+
+local function vcMicLive()
+	local toggle = vcFindNative()
+	if toggle then
+		local img = vcNativeImage(toggle)
+		if type(img) == "string" and img ~= "" then
+			return img ~= VC_MUTED_ICON, img
+		end
+	end
+	local vci = vcVCI()
+	if vci then
+		local ok, paused = pcall(function()
+			return vci:IsPublishPaused()
+		end)
+		if ok and type(paused) == "boolean" then
+			return not paused, nil
+		end
+	end
+	return false, nil
+end
+
+local function vcSetExec(kind)
+	vc.btnKind = kind
+	local b = vc.execBtn
+	if not b then
+		return
+	end
+	if kind == "busy" then
+		setText(b, "BYPASSING...")
+		b.BackgroundColor3 = C.panel2
+		b.BackgroundTransparency = 0.05
+		b.TextColor3 = C.dim
+	elseif kind == "done" then
+		setText(b, "BYPASSED")
+		b.BackgroundColor3 = C.green
+		b.BackgroundTransparency = 0
+		b.TextColor3 = C.ink
+	else
+		setText(b, "Execute Bypass")
+		b.BackgroundColor3 = accent
+		b.BackgroundTransparency = 0
+		b.TextColor3 = C.ink
+	end
+end
+
+local function vcIcons()
+	local muted = vc.muted
+	local face = muted and Color3.fromRGB(52, 22, 28) or C.panel2
+	local tint = muted and C.red or C.white
+	local img = muted and VC_MUTED_ICON or vc.liveIcon
+	if vc.micBtn then
+		vc.micBtn.BackgroundColor3 = face
+		vc.micIcon.Image = img
+		vc.micIcon.ImageColor3 = tint
+	end
+	if vc.hudIcon then
+		vc.hudIcon.Image = img
+		vc.hudIcon.ImageColor3 = tint
+	end
+	if vc.ctrlIcon then
+		vc.ctrlIcon.Image = img
+	end
+	local dot = vc.redDot
+	if dot then
+		pcall(function()
+			dot.Visible = not muted
+		end)
+	end
+end
+
+local function vcStripHandlers()
+	local vci = vcVCI()
+	if not vci then
+		return nil, "VoiceChatInternal tidak tersedia"
+	end
+	local getconns = getconnections or get_signal_cons
+	if type(getconns) ~= "function" then
+		return nil, "getconnections tidak tersedia di executor ini"
+	end
+	local ok, list = pcall(getconns, vci.StateChanged)
+	if not ok or type(list) ~= "table" then
+		return 0
+	end
+	local count = 0
+	for i = VC_STRIP_FROM, #list do
+		local c = list[i]
+		if c then
+			local enabled = false
+			pcall(function()
+				enabled = c.Enabled
+			end)
+			if enabled then
+				local okDis = pcall(function()
+					c:Disable()
+				end)
+				if okDis then
+					vc.stripped[#vc.stripped + 1] = c
+					count = count + 1
+				end
+			end
+		end
+	end
+	return count
+end
+
+local function vcRestore()
+	for _, c in ipairs(vc.stripped) do
+		pcall(function()
+			c:Enable()
+		end)
+	end
+	vc.stripped = {}
+	if vc.stateConn then
+		pcall(function()
+			vc.stateConn:Disconnect()
+		end)
+		vc.stateConn = nil
+	end
+	for _, item in ipairs(vc.nativeHidden) do
+		pcall(function()
+			item.obj[item.prop] = item.old
+		end)
+	end
+	vc.nativeHidden = {}
+	if vc.redDot then
+		local dot, vis = vc.redDot, vc.redDotVisible
+		pcall(function()
+			dot.Visible = vis
+		end)
+	end
+	vc.redDot = nil
+	vc.redDotVisible = nil
+	if vc.hud then
+		pcall(function()
+			vc.hud:Destroy()
+		end)
+		vc.hud = nil
+		vc.hudIcon = nil
+	end
+	if vc.controller then
+		pcall(function()
+			vc.controller:Destroy()
+		end)
+		vc.controller = nil
+		vc.ctrlIcon = nil
+	end
+end
+
+local function vcNativeRect(toggle)
+	if not toggle then
+		return nil, nil
+	end
+	local okP, pos = pcall(function()
+		return toggle.AbsolutePosition
+	end)
+	local okS, size = pcall(function()
+		return toggle.AbsoluteSize
+	end)
+	if okP and okS and pos and size then
+		local x, y = tonumber(pos.X), tonumber(pos.Y)
+		local w, h = tonumber(size.X), tonumber(size.Y)
+		if x and y and w and h and w > 0 and h > 0 then
+			return x, y, w, h
+		end
+	end
+	return nil, nil
+end
+
+local function vcIconPos(toggle)
+	if not toggle then
+		return nil, nil
+	end
+	local ok, list = pcall(function()
+		return toggle:GetDescendants()
+	end)
+	if not ok or type(list) ~= "table" then
+		return nil, nil
+	end
+	for _, d in ipairs(list) do
+		local name = d.Name
+		if name == "IntegrationIcon" or name == "1" then
+			local okP, pos = pcall(function()
+				return d.AbsolutePosition
+			end)
+			if okP and pos then
+				local x, y = tonumber(pos.X), tonumber(pos.Y)
+				if x and y and x > 0 then
+					return x, y
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+local function vcHideNative(toggle)
+	if not toggle or #vc.nativeHidden > 0 then
+		return
+	end
+	local ok, list = pcall(function()
+		return toggle:GetDescendants()
+	end)
+	if not ok or type(list) ~= "table" then
+		return
+	end
+	for _, d in ipairs(list) do
+		pcall(function()
+			if d:IsA("ImageLabel") or d:IsA("ImageButton") then
+				vc.nativeHidden[#vc.nativeHidden + 1] = {
+					obj = d,
+					prop = "ImageTransparency",
+					old = d.ImageTransparency,
+				}
+				d.ImageTransparency = 1
+			elseif d:IsA("TextLabel") or d:IsA("TextButton") then
+				vc.nativeHidden[#vc.nativeHidden + 1] = {
+					obj = d,
+					prop = "TextTransparency",
+					old = d.TextTransparency,
+				}
+				d.TextTransparency = 1
+			end
+		end)
+	end
+end
+
+local function vcEnsureHud()
+	if vc.hud then
+		return true
+	end
+	local root = vc.root or (hubGui and hubGui.Parent)
+	if not root then
+		return false
+	end
+	local okSg, sg = pcall(function()
+		local s = Instance.new("ScreenGui")
+		s.Name = "WishubVCBMicHud"
+		s.ResetOnSpawn = false
+		s.IgnoreGuiInset = true
+		s.DisplayOrder = 9999992
+		s.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		s.Parent = root
+		return s
+	end)
+	if not okSg or not sg then
+		return false
+	end
+	local frame = new("Frame", {
+		Name = "StatusFrame",
+		Position = UDim2.fromOffset(16, 56),
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundColor3 = C.panel,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, sg)
+	corner(frame, 999)
+	stroke(frame, C.white, 1, 0.84)
+	local toggle = vcFindNative()
+	local nx, ny, nw, nh = vcNativeRect(toggle)
+	if nx and ny then
+		frame.Position = UDim2.fromOffset(math.floor(nx + nw * 0.5 - 20), math.floor(ny + nh * 0.5 - 20))
+	end
+	local icon = new("ImageLabel", {
+		Name = "MicIcon",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = VC_MUTED_ICON,
+		ImageColor3 = C.red,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 3,
+	}, frame)
+	local btn = button(frame, {
+		Name = "MicButton",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 4,
+	})
+	btn.MouseButton1Click:Connect(function()
+		if vcSetMuted then
+			vcSetMuted(not vc.muted, true)
+		end
+	end)
+	vc.hud = sg
+	vc.hudIcon = icon
+	vcIcons()
+	return true
+end
+
+local function vcEnsureController()
+	if vc.controller then
+		return true
+	end
+	local root = vc.root or (hubGui and hubGui.Parent)
+	if not root then
+		return false
+	end
+	local okSg, sg = pcall(function()
+		local s = Instance.new("ScreenGui")
+		s.Name = "WishubVCBController"
+		s.ResetOnSpawn = false
+		s.IgnoreGuiInset = true
+		s.DisplayOrder = 9999993
+		s.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		s.Parent = root
+		return s
+	end)
+	if not okSg or not sg then
+		return false
+	end
+	local toggle, dot = vcFindNative()
+	-- Posisi mengikuti tombol mic bawaan: ikon IntegrationIcon + offset (14, 13);
+	-- bila ikon belum terbaca, pakai kotak toggle + offset yang sama; fallback 164,17.
+	local px, py = 164, 17
+	local ix, iy = vcIconPos(toggle)
+	if ix and iy then
+		px = math.floor(ix + 14)
+		py = math.floor(iy + 13)
+	else
+		local nx, ny = vcNativeRect(toggle)
+		if nx and ny then
+			px = math.floor(nx + 14)
+			py = math.floor(ny + 13)
+		end
+	end
+	local hit = button(sg, {
+		Name = "MicHitArea",
+		Size = UDim2.fromOffset(35, 35),
+		Position = UDim2.fromOffset(px, py),
+		BackgroundTransparency = 1,
+		Text = "",
+		Active = true,
+		ZIndex = 10000,
+	})
+	local icon = new("ImageLabel", {
+		Name = "MicIcon",
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromScale(0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = VC_MUTED_ICON,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 10001,
+	}, hit)
+	hit.MouseButton1Click:Connect(function()
+		if vcSetMuted then
+			vcSetMuted(not vc.muted, true)
+		end
+	end)
+	vc.redDot = dot
+	if dot then
+		local okV, vis = pcall(function()
+			return dot.Visible
+		end)
+		vc.redDotVisible = okV and vis or nil
+	end
+	vc.controller = sg
+	vc.ctrlIcon = icon
+	vcIcons()
+	return true
+end
+
+local function vcOnState()
+	if not vc.executed then
+		return
+	end
+	local vci = vcVCI()
+	if not vci then
+		return
+	end
+	local ok, paused = pcall(function()
+		return vci:IsPublishPaused()
+	end)
+	if ok and type(paused) == "boolean" and paused ~= vc.muted then
+		vc.muted = paused
+		vcIcons()
+	end
+end
+
+local function vcConnectState()
+	if vc.stateConn then
+		return
+	end
+	local vci = vcVCI()
+	if not vci then
+		return
+	end
+	local ok, conn = pcall(function()
+		return vci.StateChanged:Connect(vcOnState)
+	end)
+	if ok and conn then
+		vc.stateConn = conn
+	end
+end
+
+local vcFinish
+local vcFail
+
+vcFail = function(msg)
+	vcRestore()
+	vc.phase = "idle"
+	vc.mode = nil
+	vc.executed = false
+	vc.joinedOnce = false
+	vcSetExec("idle")
+	vcIcons()
+	appendLog("err", "VC Bypasser gagal: " .. tostring(msg))
+	notify("Bypass failed: " .. tostring(msg), "err")
+end
+
+vcFinish = function()
+	local vci = vcVCI()
+	vc.executed = true
+	vc.phase = "done"
+	if vc.version == 2 then
+		vc.muted = true
+		if vci then
+			pcall(function()
+				vci:PublishPause(true)
+			end)
+		end
+		local toggle = vcFindNative()
+		vcHideNative(toggle)
+		vcEnsureController()
+	else
+		vc.muted = false
+		if vci then
+			pcall(function()
+				vci:PublishPause(false)
+			end)
+		end
+		vcEnsureHud()
+	end
+	vcConnectState()
+	vcSetExec("done")
+	vcIcons()
+	appendLog("ok", "VC Bypasser V" .. tostring(vc.version) .. ": BYPASSED. Tombol mic untuk mute/unmute.")
+	notify("Bypass active. Use the mic button to mute and unmute.", "ok")
+end
+
+local function vcAlreadyOn(want)
+	local msg
+	if vc.mode == want then
+		msg = vc.executed and "Already bypassed" or "Already running"
+	else
+		msg = "Bypass " .. string.upper(tostring(vc.mode or "?")) .. " is already on. Rejoin to use the other one"
+	end
+	notify(msg, "info")
+	appendLog("info", "VC Bypasser: " .. msg)
+end
+
+local function vcStart(version)
+	local VCS = vcVCS()
+	local VCI = vcVCI()
+	if not VCS or not VCI then
+		notify("VC Bypasser: VoiceChat tidak tersedia di game ini.", "err")
+		appendLog("err", "VC Bypasser: VoiceChatService/VoiceChatInternal tidak tersedia.")
+		return false
+	end
+	vc.version = version == 2 and 2 or 1
+	vc.mode = vc.version == 2 and "v2" or "v1"
+	vc.phase = "wait_unmute"
+	vc.executed = false
+	vc.muted = false
+	vc.joinedOnce = false
+	vc.liveIcon = VC_TALK_ICON
+	if vc.version == 2 and not vcFindNative() then
+		vc.joinedOnce = true
+		local okJoin, errJoin = pcall(function()
+			VCS:joinVoice()
+		end)
+		if not okJoin then
+			vc.phase = "idle"
+			vc.mode = nil
+			vcSetExec("idle")
+			vcIcons()
+			appendLog("err", "VC Bypasser gagal: joinVoice: " .. tostring(errJoin))
+			notify("Bypass failed: joinVoice: " .. tostring(errJoin), "err")
+			return false
+		end
+		vc.phase = "join_init"
+		vc.deadline = vcNow() + 1.5
+		appendLog("info", "VC Bypasser V2: joinVoice dipanggil, menunggu 1.5 dtk.")
+	else
+		appendLog("info", "VC Bypasser V" .. tostring(vc.version) .. ": menunggu mic di-unmute.")
+	end
+	vcSetExec("busy")
+	vcIcons()
+	notify("Unmute to continue.", "info")
+	return true
+end
+
+vcSelectVersion = function(i)
+	if i ~= 1 and i ~= 2 then
+		return false
+	end
+	if vc.mode then
+		if i == vc.version then
+			return true
+		end
+		notify("A bypass is already on. Rejoin to switch versions", "warn")
+		appendLog("warn", "VC Bypasser: bypass sudah aktif, rejoin dulu untuk ganti versi.")
+		return false
+	end
+	vc.version = i
+	local thumb = vc.segThumb
+	if thumb then
+		local target = i == 1 and UDim2.new(0, 3, 0, 3) or UDim2.new(0.5, 1, 0, 3)
+		local tweened = false
+		if cfg.anim and TweenService then
+			tweened = pcall(function()
+				local info = TweenInfo.new(0.15, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+				local tw = TweenService:Create(thumb, info, { Position = target })
+				if tw and type(tw.Play) == "function" then
+					tw:Play()
+					return true
+				end
+				return false
+			end)
+		end
+		if not tweened then
+			thumb.Position = target
+		end
+	end
+	for k, b in ipairs(vc.segBtns or {}) do
+		b.TextColor3 = k == i and C.ink or C.text
+	end
+	if vc.noteLabel then
+		vc.noteLabel.Text = i == 1 and "Not supported on Xeno or Solara" or "Second VCB"
+	end
+	return true
+end
+
+vcExecute = function()
+	if not alive or not vc.panel then
+		return false
+	end
+	local want = vc.version == 2 and "v2" or "v1"
+	if vc.mode then
+		vcAlreadyOn(want)
+		return false
+	end
+	return vcStart(vc.version)
+end
+
+vcSetMuted = function(muted, publish)
+	vc.muted = muted and true or false
+	if publish and vc.executed then
+		local vci = vcVCI()
+		if vci then
+			pcall(function()
+				vci:PublishPause(vc.muted)
+			end)
+		end
+	end
+	vcIcons()
+end
+
+local function vcPanelWidth()
+	if UserInputService and UserInputService.TouchEnabled then
+		return 280
+	end
+	return VC_PANEL_W
+end
+
+local function vcPlacePanel()
+	local pnl = vc.panel
+	if not pnl then
+		return
+	end
+	local vpX, vpY = 1280, 720
+	local cam = Workspace and Workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize
+	if vp then
+		vpX = tonumber(vp.X) or vpX
+		vpY = tonumber(vp.Y) or vpY
+	end
+	local topInset = 36
+	local guiService = service("GuiService")
+	if guiService then
+		local ok, tl = pcall(function()
+			return guiService:GetGuiInset()
+		end)
+		if ok and tl and tonumber(tl.Y) then
+			topInset = math.max(tonumber(tl.Y), 36)
+		end
+	end
+	local baseW = vcPanelWidth()
+	local maxW = math.min(300, math.max(180, vpX - 32))
+	local fitW = clamp(baseW, 180, maxW)
+	pnl.Size = UDim2.fromOffset(fitW, VC_PANEL_H)
+	local px = clamp(vpX * 0.5, fitW * 0.5 + 16, math.max(fitW * 0.5 + 16, vpX - fitW * 0.5 - 16))
+	local py = clamp(topInset + 10, 10, math.max(10, vpY - VC_PANEL_H - 16))
+	pnl.Position = UDim2.new(0, px, 0, py)
+end
+
+toggleVCPanel = function(force)
+	if not alive or not vc.panel then
+		return false
+	end
+	local want
+	if force == true then
+		want = true
+	elseif force == false then
+		want = false
+	else
+		want = not vc.panel.Visible
+	end
+	vc.panel.Visible = want
+	if want then
+		vcPlacePanel()
+		vcIcons()
+		notify("Unmute your mic, talk into it for 5 seconds, then click execute bypass", "info")
+		appendLog("info", "VC Bypasser dibuka. Pilih Bypass V1/V2 lalu Execute Bypass.")
+	end
+	return want
+end
+
+buildVCPanel = function()
+	vc.root = hubGui and hubGui.Parent or nil
+	local pnl = new("Frame", {
+		Name = "VCBypassPanel",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 46),
+		Size = UDim2.fromOffset(vcPanelWidth(), VC_PANEL_H),
+		BackgroundColor3 = C.bg1,
+		BackgroundTransparency = 0.02,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Visible = false,
+		ZIndex = 2000,
+	}, hubGui)
+	corner(pnl, 16)
+	stroke(pnl, C.white, 1, 0.84)
+	new("UIGradient", {
+		Rotation = 125,
+		Color = ColorSequence.new(Color3.fromRGB(21, 24, 42), Color3.fromRGB(9, 11, 20)),
+	}, pnl)
+	vc.panel = pnl
+
+	local bar = new("Frame", {
+		Name = "TitleBar",
+		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundTransparency = 1,
+		ZIndex = 2001,
+	}, pnl)
+	local dragArea = new("Frame", {
+		Name = "DragZone",
+		Size = UDim2.new(1, -40, 1, 0),
+		BackgroundTransparency = 1,
+		Active = true,
+		ZIndex = 2001,
+	}, bar)
+	label(dragArea, {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.fromOffset(190, 34),
+		Text = "VC BYPASSER",
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		ZIndex = 2002,
+	})
+	local close = button(bar, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -6, 0, 5),
+		Size = UDim2.fromOffset(24, 24),
+		Text = "×",
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+		TextColor3 = C.dim,
+		BackgroundTransparency = 1,
+		ZIndex = 2002,
+	})
+	close.MouseEnter:Connect(function()
+		close.TextColor3 = C.text
+	end)
+	close.MouseLeave:Connect(function()
+		close.TextColor3 = C.dim
+	end)
+	close.MouseButton1Click:Connect(function()
+		pnl.Visible = false
+	end)
+	makeDraggable(pnl, dragArea)
+
+	local content = new("Frame", {
+		Name = "Content",
+		Position = UDim2.new(0, 0, 0, 34),
+		Size = UDim2.new(1, 0, 1, -34),
+		BackgroundTransparency = 1,
+		ZIndex = 2001,
+	}, pnl)
+
+	local seg = new("Frame", {
+		Name = "Versions",
+		Position = UDim2.fromOffset(18, 14),
+		Size = UDim2.new(1, -36, 0, 32),
+		BackgroundColor3 = C.panel2,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ZIndex = 2002,
+	}, content)
+	corner(seg, 10)
+	stroke(seg, C.white, 1, 0.9)
+	vc.segThumb = new("Frame", {
+		Name = "Thumb",
+		Position = UDim2.new(0, 3, 0, 3),
+		Size = UDim2.new(0.5, -4, 1, -6),
+		BackgroundColor3 = C.text,
+		BorderSizePixel = 0,
+		ZIndex = 2003,
+	}, seg)
+	corner(vc.segThumb, 8)
+	vc.segBtns = {}
+	for i, text in ipairs({ "Bypass V1", "Bypass V2" }) do
+		local b = button(seg, {
+			Name = "V" .. tostring(i),
+			Position = UDim2.new((i - 1) * 0.5, 0, 0, 0),
+			Size = UDim2.new(0.5, 0, 1, 0),
+			BackgroundTransparency = 1,
+			Text = text,
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+			TextColor3 = i == 1 and C.ink or C.text,
+			ZIndex = 2004,
+		})
+		b.MouseButton1Click:Connect(function()
+			vcSelectVersion(i)
+		end)
+		vc.segBtns[i] = b
+	end
+
+	local exec = button(content, {
+		Name = "Execute",
+		Position = UDim2.fromOffset(18, 56),
+		Size = UDim2.new(1, -80, 0, 36),
+		Text = "Execute Bypass",
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		BackgroundColor3 = accent,
+		BackgroundTransparency = 0,
+		TextColor3 = C.ink,
+		ZIndex = 2002,
+	})
+	corner(exec, 10)
+	exec.MouseEnter:Connect(function()
+		if vc.btnKind == "idle" then
+			exec.BackgroundTransparency = 0.08
+		end
+	end)
+	exec.MouseLeave:Connect(function()
+		if vc.btnKind == "idle" then
+			exec.BackgroundTransparency = 0
+		end
+	end)
+	exec.MouseButton1Click:Connect(function()
+		vcExecute()
+	end)
+	vc.execBtn = exec
+	onTheme(function(a)
+		if vc.btnKind == "idle" and vc.execBtn then
+			vc.execBtn.BackgroundColor3 = a
+		end
+	end)
+
+	vc.noteLabel = label(content, {
+		Name = "VersionNote",
+		Position = UDim2.fromOffset(18, 104),
+		Size = UDim2.new(1, -36, 0, 14),
+		Text = "Not supported on Xeno or Solara",
+		Font = Enum.Font.GothamMedium,
+		TextSize = 11,
+		TextColor3 = C.dim,
+		ZIndex = 2002,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+
+	local mic = button(content, {
+		Name = "MicButton",
+		Position = UDim2.new(1, -54, 0, 56),
+		Size = UDim2.fromOffset(36, 36),
+		Text = "",
+		BackgroundColor3 = C.panel2,
+		BackgroundTransparency = 0,
+		ZIndex = 2002,
+	})
+	corner(mic, 999)
+	stroke(mic, C.white, 1, 0.88)
+	local micIcon = new("ImageLabel", {
+		Name = "MicIcon",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Size = UDim2.fromOffset(18, 18),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = VC_MUTED_ICON,
+		ImageColor3 = C.red,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 2003,
+	}, mic)
+	mic.MouseButton1Click:Connect(function()
+		if not vc.executed then
+			notify("Execute bypass first", "warn")
+			appendLog("warn", "VC Bypasser: Execute bypass first.")
+			return
+		end
+		vcSetMuted(not vc.muted, true)
+	end)
+	vc.micBtn = mic
+	vc.micIcon = micIcon
+	vcIcons()
+
+	local cam = Workspace and Workspace.CurrentCamera
+	if cam then
+		pcall(function()
+			trackConn(cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+				if vc.panel and vc.panel.Visible then
+					vcPlacePanel()
+				end
+			end))
+		end)
+	end
+end
+
+vcTick = function()
+	if not alive or not vc.panel then
+		return
+	end
+	local phase = vc.phase
+	if phase == "idle" or phase == "done" then
+		return
+	end
+	local VCS = vcVCS()
+	local VCI = vcVCI()
+	if not VCS or not VCI then
+		vcFail("layanan VoiceChat hilang")
+		return
+	end
+	if phase == "join_init" then
+		if vcNow() < vc.deadline then
+			return
+		end
+		vc.phase = "wait_unmute"
+		phase = "wait_unmute"
+	end
+	if phase == "wait_unmute" then
+		local live, img = vcMicLive()
+		if live then
+			if type(img) == "string" and img ~= "" and img ~= VC_MUTED_ICON then
+				vc.liveIcon = img
+			end
+			if vc.version == 2 then
+				-- V2: setelah ikon mic terbaca live, tunggu 1 dtk sebelum leaveVoice.
+				vc.phase = "live_wait"
+				vc.deadline = vcNow() + 1
+				appendLog("info", "VC Bypasser V2: mic live, menunggu 1 dtk sebelum leaveVoice.")
+			else
+				local ok, err = pcall(function()
+					VCS:leaveVoice()
+				end)
+				if not ok then
+					vcFail("leaveVoice: " .. tostring(err))
+					return
+				end
+				vc.phase = "leave_wait"
+				vc.deadline = vcNow() + 3
+				appendLog("info", "VC Bypasser: mic live, leaveVoice dipanggil.")
+			end
+		end
+		return
+	end
+	if vcNow() < vc.deadline then
+		return
+	end
+	if phase == "live_wait" then
+		local ok, err = pcall(function()
+			VCS:leaveVoice()
+		end)
+		if not ok then
+			vcFail("leaveVoice: " .. tostring(err))
+			return
+		end
+		vc.phase = "leave_wait"
+		vc.deadline = vcNow() + 2
+		appendLog("info", "VC Bypasser V2: leaveVoice dipanggil.")
+	elseif phase == "leave_wait" then
+		local count, err = vcStripHandlers()
+		if count == nil then
+			vcFail(err)
+			return
+		end
+		vc.phase = "strip_wait"
+		vc.deadline = vcNow() + (vc.version == 2 and 2 or 3)
+		appendLog(
+			"info",
+			"VC Bypasser: "
+				.. tostring(count)
+				.. " handler StateChanged dinonaktifkan (index "
+				.. tostring(VC_STRIP_FROM)
+				.. "+)."
+		)
+	elseif phase == "strip_wait" then
+		local ok, err = pcall(function()
+			VCS:joinVoice()
+		end)
+		if not ok then
+			vcFail("joinVoice: " .. tostring(err))
+			return
+		end
+		if vc.version == 2 then
+			vc.phase = "join_wait"
+			vc.deadline = vcNow() + 1
+		else
+			vcFinish()
+		end
+	elseif phase == "join_wait" then
+		vcFinish()
+	end
+end
+
+vcDestroy = function()
+	vcRestore()
+	vc.phase = "idle"
+	vc.mode = nil
+	vc.executed = false
+	vc.muted = false
+	vc.joinedOnce = false
+	vc.liveIcon = VC_TALK_ICON
+	vc.btnKind = "idle"
+	vc.panel = nil
+	vc.execBtn = nil
+	vc.micBtn = nil
+	vc.micIcon = nil
+	vc.segThumb = nil
+	vc.noteLabel = nil
+	vc.segBtns = {}
 end
 
 -- ============================================================
@@ -2867,6 +3959,9 @@ destroyHub = function()
 		end)
 		sound = nil
 	end
+	if vcDestroy then
+		pcall(vcDestroy)
+	end
 	if hubGui then
 		pcall(function()
 			hubGui:Destroy()
@@ -2896,11 +3991,11 @@ runCommand = function(raw)
 	if cmd == "help" or cmd == "bantuan" or cmd == "?" then
 		appendLog(
 			"info",
-			"Perintah: load, unload, status, refresh, clear, hide, open, copy <teks>, theme <nama>, home, cheats, commands, music, settings, exit."
+			"Perintah: load, unload, status, refresh, clear, hide, open, copy <teks>, theme <nama>, home, cheats, commands, music, settings, vc, exit."
 		)
 		appendLog(
 			"info",
-			"Tema: biru, ungu, hijau, emas, merah. Alias: muat, lepas, tema, salin, tutup, buka, beranda, setelan."
+			"Tema: biru, ungu, hijau, emas, merah. Alias: muat, lepas, tema, salin, tutup, buka, beranda, setelan. VC Bypasser: vc [1|2|on|off], vcb, vcbypasser."
 		)
 		return true
 	elseif cmd == "load" or cmd == "muat" then
@@ -2985,6 +4080,31 @@ runCommand = function(raw)
 	elseif cmd == "open" or cmd == "buka" then
 		expandHub()
 		return true
+	elseif cmd == "vc" or cmd == "vcb" or cmd == "vcbypasser" or cmd == "vcb1" or cmd == "vcb2" then
+		local want = arg
+		if cmd == "vcb1" then
+			want = "1"
+		elseif cmd == "vcb2" then
+			want = "2"
+		end
+		if want == "1" or want == "v1" then
+			toggleVCPanel(true)
+			return vcSelectVersion(1)
+		elseif want == "2" or want == "v2" then
+			toggleVCPanel(true)
+			return vcSelectVersion(2)
+		elseif want == "off" or want == "tutup" or want == "close" then
+			toggleVCPanel(false)
+			return true
+		elseif want == "on" or want == "buka" or want == "open" then
+			toggleVCPanel(true)
+			return true
+		elseif want == "" or want == "toggle" then
+			toggleVCPanel()
+			return true
+		end
+		appendLog("info", "Pakai: vc [1|2|on|off]. Alias: vcb, vcbypasser, vcb1, vcb2.")
+		return false
 	elseif cmd == "copy" or cmd == "salin" then
 		if rest == "" then
 			appendLog("err", "Pakai: copy <teks>.")
@@ -3029,6 +4149,7 @@ buildCheats()
 buildCommands()
 buildMusic()
 buildSettings()
+buildVCPanel()
 
 applyTheme(cfg.theme)
 
@@ -3094,6 +4215,7 @@ local function every(seconds, fn)
 	end
 end
 every(1, refresh)
+every(0.25, vcTick)
 
 ENV.__WishubHubCleanup = destroyHub
 ENV.__WishubHub = {
@@ -3108,6 +4230,10 @@ ENV.__WishubHub = {
 	setTheme = applyTheme,
 	runCommand = runCommand,
 	refresh = refresh,
+	toggleVC = toggleVCPanel,
+	executeVC = vcExecute,
+	setVCMuted = vcSetMuted,
+	selectVCVersion = vcSelectVersion,
 }
 
 print(
