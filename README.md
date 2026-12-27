@@ -1,14 +1,22 @@
 # WISHUB
 
-Loader multi-map untuk panel Roblox. Loader membaca `game.PlaceId`, memilih payload yang cocok secara otomatis, menampilkan loading screen fullscreen bergaya WISHUB, lalu mengambil, mendekripsi, memverifikasi, dan menjalankan panel map itu saja. Tidak ada menu pilih map.
+Loader multi-map untuk panel Roblox. Loader membaca `game.PlaceId`, memilih payload yang cocok secara otomatis, menampilkan loading screen fullscreen bergaya WISHUB, lalu mengambil, mendekripsi, memverifikasi, dan menjalankan panel map itu saja. Loader tidak punya menu pilih map; `hub.lua` menambahkan UI hub 5 tab di atas loader yang sama dan tetap mengunci cheat ke map yang sedang aktif.
 
 ## Pemakaian
+
+Langsung lewat loader (tanpa UI tambahan):
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/whiskyyyyys/wishub/main/loader.lua?t=" .. os.time()))()
 ```
 
-Atau tempel isi `loader.lua` ke executor. Jalankan perintah yang sama di map yang didukung; map dikenali dari `PlaceId`.
+Lewat WISHUB Hub (UI sidebar gelap, memanggil `loader.lua` saat cheat dimuat):
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/whiskyyyyys/wishub/main/hub.lua?t=" .. os.time()))()
+```
+
+Atau tempel isi `loader.lua` / `hub.lua` ke executor. Jalankan perintah yang sama di map yang didukung; map dikenali dari `PlaceId`.
 
 ## Map yang didukung
 
@@ -29,6 +37,20 @@ Ringkasan tiap panel:
 - **CIDRO JANJI** - panel donasi, carry, visual, tools, dan remote update. Semua kontrol mulai OFF; spam hanya berjalan setelah dinyalakan. API `getgenv().__CidroTrollAFK` dan `getgenv().__CidroTrollSign`.
 
 Status verifikasi tiap fitur mengikuti header/payload masing-masing panel; payload di repo ini memakai protokol yang sudah diukur, bukan nama remote atau format tebakan.
+
+## WISHUB Hub (`hub.lua`)
+
+UI hub asli WISHUB bergaya sidebar gelap: brand di kiri, topbar dengan chip map aktif, pill kecil saat diminimize, dan baris toast. Tidak ada kode, teks, atau aset dari hub pihak lain.
+
+- **Home** - sapaan pemain, jam/tanggal, 4 kartu status (map terdeteksi, panel aktif, shield anti-Dex, aksen hub), kartu map aktif dengan tombol `Muat cheat` / `Unload panel` / `Salin PlaceId`, aksi cepat, dan info hub.
+- **Cheats** - 4 kartu map (Bunker, Hutan, Kampung Nelayan, Cidro Janji). Hanya kartu map yang sedang aktif yang bisa memuat; tiga lainnya berchip `TERKUNCI` dan tombol salin `PlaceId`-nya. Detail map terpilih tampil di bawah. `Muat cheat` mengambil `loader.lua` dari repo ini (`?t=<os.time()>`) lalu menjalankannya, jadi auto-detect `PlaceId`, shield, dan loading screen tetap dari loader. `Unload panel` memanggil cleanup map (`__BunkerVisualCleanup`, `__HutanCheatCleanup` / `__HutanCheat.unload`, `__KampungNelayanCleanup`, `__CidroTrollCleanup`).
+- **Commands** - kotak perintah + chip saran + log 80 baris. Perintah: `help`, `load`/`muat`, `unload`/`lepas`, `home`/`beranda`, `cheats`, `commands`, `music`, `settings`/`setelan`, `theme`/`tema <biru|ungu|hijau|emas|merah>`, `status`, `refresh`/`scan`, `clear`/`bersih`, `hide`/`tutup`, `open`/`buka`, `copy`/`salin <teks>`, `exit`/`keluar`.
+- **Music** - input ID audio (angka atau `rbxassetid://...`), `Putar`/`Stop`, volume `-`/`+` 10% per klik (0-100%) lewat instance `Sound` di `SoundService`. Tidak ada file musik yang diunduh atau di-host hub.
+- **Settings** - 5 tema aksen (Biru default, Ungu, Hijau, Emas, Merah), toggle animasi, siklus hotkey `K` -> `F2` -> `F4` -> `RightControl` (default `K`), simpan/reset konfigurasi, status `writefile`.
+
+Konfigurasi disimpan ke `wishub_hub.cfg` (`theme`, `anim`, `hotkey`, `volume`) bila executor punya `readfile`/`writefile`; nilai yang tidak dikenal diabaikan dan kembali ke default. Hotkey buka/tutup tidak aktif saat mengetik di TextBox. Menjalankan ulang `hub.lua` menghancurkan hub lama lebih dulu. Map yang tidak didukung menampilkan status `Tidak didukung`, mengunci keempat kartu, dan tidak memuat apa pun.
+
+Semua fitur cheat tetap default OFF; hub hanya menyalakan panel saat tombol `Muat cheat` atau perintah `load` ditekan. API: `getgenv().__WishubHub` (`toggle`, `open`, `minimize`, `destroy`, `loadCheat`, `unloadCheat`, `setTheme`, `runCommand`, `refresh`, `version`) dan `getgenv().__WishubHubCleanup()`.
 
 ## Cara kerja
 
@@ -77,6 +99,7 @@ XTEA-CTR + tag + shield adalah obfuscation berlapis untuk menyulitkan dump langs
 ## File
 
 - `loader.lua` - deteksi `PlaceId`, shield anti-Dex, loading screen, fetch, dekripsi, verifikasi, compile, run, watchdog.
+- `hub.lua` - WISHUB Hub UI 5 tab (Home, Cheats, Commands, Music, Settings) yang memanggil `loader.lua` dari repo ini; konfigurasi di `wishub_hub.cfg`.
 - `payloads/hutan.enc`, `payloads/bunker.enc`, `payloads/kampung.enc`, `payloads/cidro.enc` - payload format `WISHUB2` (XTEA-CTR + tag FNV-1a, body base64).
 - `docs/hutan.md` - detail panel Hutan.
 
