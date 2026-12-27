@@ -23,7 +23,7 @@ Semua panel: tombol buka/tutup `F5`, header bisa digeser (ada penanda `GESER`), 
 
 Ringkasan tiap panel:
 
-- **THE BUNKER** - panel visual: dance/emote, warna tool, bola salju, sosial/carry, billiard solver, live `CardRemote` + UNO lokal, info/read-only. Fitur otomatis default OFF; tidak ada remote dikirim saat load.
+- **THE BUNKER** - panel visual: dance/emote, warna tool, bola salju, sosial/carry, billiard solver, live `CardRemote` + UNO lokal, info/read-only. Fitur otomatis default OFF; tidak ada remote dikirim saat load. Jeda main: UNO `AUTO MAIN` 2.5 dtk antar kirim, bot UNO lokal 1.4-2.2 dtk per giliran, billiard `AUTO PLAY` jeda pikir acak default 3.0-8.0 dtk (bisa diubah 0-60 dtk di panel).
 - **HUTAN [Voice Chat]** - ESP, speed, fly, noclip, teleport/attach pemain, troll, mic/VC bypass. Detail dan daftar API lengkap ada di [docs/hutan.md](docs/hutan.md). API `getgenv().__HutanCheat`. Splash internal Hutan dilewati saat dijalankan lewat loader ini karena loading screen loader yang dipakai.
 - **KAMPUNG NELAYAN** - panel survival/remote/farm. Semua fitur default OFF; tidak ada remote dikirim saat load. API `getgenv().__KampungNelayan`.
 - **CIDRO JANJI** - panel donasi, carry, visual, tools, dan remote update. Semua kontrol mulai OFF; spam hanya berjalan setelah dinyalakan. API `getgenv().__CidroTrollAFK` dan `getgenv().__CidroTrollSign`.
